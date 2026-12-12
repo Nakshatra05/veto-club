@@ -175,7 +175,7 @@ function Ballot({ r, done }: { r: View; done: (r: View) => void }) {
     </form>
   );
 }
-const reasons = {
+const reasons = {time:"No time works for everyone. Try a new set of times.",
   none: "Every plan crossed someone’s limit. Try a different time or add a free option for the next round.",
   only: "This was the only plan that cleared every veto and spending limit.",
   floor:
@@ -374,3 +374,4 @@ export function Room({ code }: { code: string }) {
     </div>
   );
 }
+

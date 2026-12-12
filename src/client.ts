@@ -45,14 +45,14 @@ export async function api<T = View>(
       data,
       token: action === "activity" ? undefined : device(),
     }),
-    signal: AbortSignal.timeout(47000),
+    signal: AbortSignal.timeout(63000),
   });
   const out = await r
     .json()
     .catch(() => ({ error: "The service is unavailable. Please retry." }));
   if (!r.ok || out.error) throw Error(out.error || "Please try again.");
   if (out.did) localStorage.setItem("club.did", out.did);
-  if (out.code) {
+  if (out.code&&out.choices) {
     const { code, title, created, host } = out;
     const last = recent();
     if (last[0]?.code !== code)

@@ -1,4 +1,7 @@
 import {configure} from "../server/mediator.js";
+import {certify,publicKey} from '../server/proof.js'
+import {draft} from '../server/planner.js'
+import {group,attach,removeGroup} from '../server/groups.js'
 import { commit, prepare, usage } from "../server/ledger.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomInt } from "node:crypto";
@@ -52,7 +55,7 @@ async function body(req: IncomingMessage & { body?: unknown }) {
   let s = "";
   for await (const chunk of req) {
     s += chunk;
-    if (s.length > 8192) throw new Problem(413, "Request too large.");
+    if (s.length > 16384) throw new Problem(413, "Request too large.");
   }
   try {
     return JSON.parse(s);
@@ -71,7 +74,7 @@ function limit(ip: string, writes: boolean) {
   buckets.set(key, [...hits, now]);
 }
 const input = z.object({
-  action: z.enum(["activity", "verify", "create", "view", "vote", "delete"]),
+  action: z.enum(["activity", "verify", "create", "view", "vote", "delete","draft","makeGroup","group","removeGroup","publicKey"]),
   code: z
     .string()
     .regex(/^[A-Z2-9]{12}$/)
@@ -96,7 +99,7 @@ async function processRequest(req: IncomingMessage) {
     !req.headers["content-type"]?.startsWith("application/json")
   )
     throw new Problem(405, "Use JSON POST.");
-  if (Number(req.headers["content-length"]) > 8192)
+  if (Number(req.headers["content-length"]) > 16384)
     throw new Problem(413, "Request too large.");
   if (req.headers["sec-fetch-site"] === "cross-site")
     throw new Problem(403, "Open Veto Club directly.");
@@ -125,6 +128,11 @@ async function processRequest(req: IncomingMessage) {
     };
   }
   if (!token) throw new Problem(401, "Device token required.");
+  if(action==="publicKey")return {key:publicKey()}
+  if(action==="draft")return draft(data)
+  if(action==="makeGroup")return group(makeCode(),token,data,true)
+  if(action==="group"&&code)return group(code,token)
+  if(action==="removeGroup"&&code)return removeGroup(code,token)
   const room = action === "create" ? makeCode() : code;
   if (!room) throw new Problem(400, "Check the room code.");
   const path = "room-" + room,
@@ -144,14 +152,18 @@ async function processRequest(req: IncomingMessage) {
     };
   }
   if (action === "delete") {
+    const deleting=exists((await read<Room>(path))?.data??null)
     await change<Room | null>(path, (last) => {
       if (exists(last).owner !== id)
         throw new Problem(403, "Only the host can delete this room.");
       return null;
     });
+    if(deleting.group)await attach(deleting,token,true).catch(()=>console.warn("Group was not updated"))
     return { deleted: true };
   }
   const p = action === "create" ? plan.parse(data) : null;
+  if(p?.group&&!(await group(p.group,token)).host)throw new Problem(403,'Only the organizer can add a round.')
+  if(!p&&action!=='vote')throw new Problem(400,'Unknown action.')
   const b = action === "vote" ? ballot.parse(data) : null;
   if (process.env.VERCEL && !process.env.T3N_API_KEY)
     throw new Problem(
@@ -183,7 +195,7 @@ async function processRequest(req: IncomingMessage) {
   let first = false;
   const updated = await change<Room & { seats?: Record<string, string> }>(
     path,
-    (last) => {
+    async (last) => {
       if (p) {
         if (last)
           throw new Problem(409, "Code collision. Please create again.");
@@ -197,6 +209,7 @@ async function processRequest(req: IncomingMessage) {
       first = !r.entries[id];
       cast(r, id, b!);
       r.entries[id].anchored = anchored;
+      if(r.closed)await certify(r)
       return r;
     },
   );
@@ -208,6 +221,7 @@ async function processRequest(req: IncomingMessage) {
     )
   )
     await record(did, p ? "created" : "ballots", !!updated.closed);
+  if(p?.group)await attach(updated,token).catch(()=>console.error("Group link failed"))
   return { ...project(updated, id), did };
 }
 export default async function handler(

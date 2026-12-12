@@ -68,7 +68,7 @@ export async function read<T>(
   };
 }
 let local = Promise.resolve();
-export async function change<T>(path: string, fn: (current: T | null) => T) {
+export async function change<T>(path: string, fn: (current: T | null) => T|Promise<T>) {
   async function run() {
     for (let n = 0; n < 6; n++) {
       // Use the origin metadata version. Large responses can carry a weak
@@ -83,7 +83,7 @@ export async function change<T>(path: string, fn: (current: T | null) => T) {
       const last = await read<T>(path);
       if (cloud && Boolean(last) !== Boolean(version)) continue;
       if (last && version) last.tag = version.etag;
-      const next = fn(last?.data ?? null);
+      const next = await fn(last?.data ?? null);
       const payload = seal(path, next);
       if (!cloud) {
         await mkdir(".club", { recursive: true });

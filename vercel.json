@@ -7,11 +7,11 @@
   },
   "rewrites": [
     {
-      "source": "/room/:code",
+      "source": "/(room|group)/:code",
       "destination": "/index.html"
     },
     {
-      "source": "/(new|join|rooms|activity|privacy)",
+      "source": "/(new|join|rooms|activity|privacy|verify)",
       "destination": "/index.html"
     }
   ],
