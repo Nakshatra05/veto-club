@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { api, go, err } from "./client";
-import type { Plan, View } from "./decision";
+import type { Plan, View, Option } from "./decision";
+import { Planner, Slots, Venue, local } from "./planner";
 export function ErrorBox({ message }: { message: string }) {
   return message ? <div role="alert">{message}</div> : null;
 }
@@ -60,12 +61,18 @@ export function Join() {
 }
 export function Create() {
   const [draft] = useState<Plan | undefined>(() => {
-    if (location.search === "?again")
+    if (location.search === "?again" || location.search === "?circle")
       return JSON.parse(sessionStorage.getItem("club.again") || "null");
   });
-  const [rows, set] = useState(
-    draft?.choices.map((c) => ({
-      label: c.label,
+  const [planning, setPlanning] = useState(false);
+  const [title, rename] = useState(draft?.title || "");
+  const [target, count] = useState(String(draft?.target || 4));
+  const [times, schedule] = useState(
+    (draft?.times ?? []).map((x) => local(new Date(x))),
+  );
+  const [rows, set] = useState<(Omit<Option, "price"> & { price: string })[]>(
+    draft?.choices?.map((c) => ({
+      ...c,
       price: String(c.price || ""),
     })) || [1, 2, 3].map(() => ({ label: "", price: "" })),
   );
@@ -80,7 +87,15 @@ export function Create() {
         : "USD"),
   );
   function edit(i: number, k: "label" | "price", v: string) {
-    set(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+    set(
+      rows.map((r, j) =>
+        j === i
+          ? k === "label"
+            ? { label: v, price: r.price, estimated: r.estimated }
+            : { ...r, price: v, estimated: false }
+          : r,
+      ),
+    );
   }
   return (
     <form
@@ -90,7 +105,19 @@ export function Create() {
         const f = new FormData(e.currentTarget);
         const choices = rows
           .filter((r) => r.label.trim() || r.price)
-          .map((r) => ({ label: r.label.trim(), price: Number(r.price) }));
+          .map((r) => ({
+            ...r,
+            label: r.label.trim(),
+            price: Number(r.price),
+          }));
+        const dates = times
+          .filter(Boolean)
+          .map((x) => new Date(x).toISOString());
+        if (
+          new Set(dates).size !== dates.length ||
+          dates.some((x) => Date.parse(x) < Date.now())
+        )
+          return fail("Choose distinct times in the future.");
         if (
           choices.length < 2 ||
           choices.some((x) => !x.label) ||
@@ -107,6 +134,8 @@ export function Create() {
             title: f.get("title"),
             target: Number(f.get("target")),
             choices,
+            times: dates,
+            group: draft?.group,
             currency,
           });
           go(r.code);
@@ -117,9 +146,22 @@ export function Create() {
       }}
     >
       <div>
-        <div className="kicker">New room</div>
+        <div className="kicker">
+          {draft?.group ? "Group round" : "New room"}
+        </div>
         <h2>What’s the plan?</h2>
       </div>
+      <Planner
+        setPlanning={setPlanning}
+        currency={currency}
+        target={Number(target) || 4}
+        apply={(plan, dates) => {
+          rename(plan.title);
+          count(String(plan.target));
+          schedule(dates);
+          set(plan.choices.map((x) => ({ ...x, price: String(x.price) })));
+        }}
+      />
       <label>
         Ask your group
         <input
@@ -127,7 +169,8 @@ export function Create() {
           required
           minLength={3}
           maxLength={100}
-          defaultValue={draft?.title}
+          value={title}
+          onChange={(e) => rename(e.target.value)}
           placeholder="Where should we eat on Friday?"
         />
       </label>
@@ -140,12 +183,27 @@ export function Create() {
             min={2}
             max={30}
             required
-            defaultValue={draft?.target || 4}
+            value={target}
+            onChange={(e) => count(e.target.value)}
           />
         </label>
         <label>
           Currency
-          <select value={currency} onChange={(e) => curr(e.target.value)}>
+          <select
+            disabled={busy || planning}
+            value={currency}
+            onChange={(e) => {
+              if (
+                rows.some((r) => Number(r.price) > 0) &&
+                !confirm(
+                  "Changing currency clears costs. Replan or enter new amounts before sharing.",
+                )
+              )
+                return;
+              set(rows.map((r) => ({ ...r, price: "", estimated: false })));
+              curr(e.target.value);
+            }}
+          >
             {"USD INR GBP EUR SGD CAD AUD PHP IDR BRL JPY AED"
               .split(" ")
               .map((c) => (
@@ -160,35 +218,41 @@ export function Create() {
           Leave the price blank for free or unpriced plans.
         </p>
         {rows.map((r, i) => (
-          <div className="choice" key={i}>
-            <input
-              aria-label={"Plan " + (i + 1)}
-              placeholder={
-                ["Tacos downtown", "Pizza night", "Cook together"][i] ||
-                "Another plan"
-              }
-              maxLength={68}
-              value={r.label}
-              onChange={(e) => edit(i, "label", e.target.value)}
-            />
-            <input
-              type="number"
-              placeholder="0.00"
-              min="0"
-              max="10000000"
-              step=".01"
-              aria-label={"Price " + (i + 1)}
-              value={r.price}
-              onChange={(e) => edit(i, "price", e.target.value)}
-            />
-            <button
-              type="button"
-              disabled={rows.length <= 2}
-              aria-label={"Remove plan " + (i + 1)}
-              onClick={() => set(rows.filter((_, j) => j !== i))}
-            >
-              <X size={20} />
-            </button>
+          <div key={i}>
+            <div className="choice">
+              <input
+                aria-label={"Plan " + (i + 1)}
+                placeholder={
+                  ["Tacos downtown", "Pizza night", "Cook together"][i] ||
+                  "Another plan"
+                }
+                maxLength={68}
+                value={r.label}
+                onChange={(e) => edit(i, "label", e.target.value)}
+              />
+              <input
+                type="number"
+                placeholder="0.00"
+                min="0"
+                max="10000000"
+                step=".01"
+                aria-label={"Price " + (i + 1)}
+                value={r.price}
+                onChange={(e) => edit(i, "price", e.target.value)}
+              />
+              <button
+                type="button"
+                disabled={rows.length <= 2}
+                aria-label={"Remove plan " + (i + 1)}
+                onClick={() => set(rows.filter((_, j) => j !== i))}
+              >
+                <X size={20} />
+              </button>
+            </div>
+            {r.estimated && (
+              <p className="tiny estimate">Estimated cost · edit to confirm</p>
+            )}
+            <Venue o={{ ...r, price: Number(r.price) }} />
           </div>
         ))}
         {rows.length < 10 && (
@@ -201,12 +265,13 @@ export function Create() {
           </button>
         )}
       </div>
+      <Slots times={times} set={schedule} />
       <div className="notice">
         <LockKeyhole size={20} /> Voting closes on the last ballot. Plans and
         group size are fixed at creation.
       </div>
       <ErrorBox message={error} />
-      <button className="btn" disabled={busy}>
+      <button className="btn" disabled={busy || planning}>
         {busy ? "Verifying with Terminal 3…" : "Create room"} <ArrowRight />
       </button>
       <p className="tiny">
@@ -253,6 +318,13 @@ export function Invite({ r, refresh }: { r: View; refresh: () => void }) {
         </button>
       </div>
       <progress value={r.count} max={r.target} />
+      <div className="seats" aria-hidden="true">
+        {Array.from({ length: r.target }, (_, i) => (
+          <span key={i} className={i < r.count ? "voted" : ""}>
+            {i < r.count ? "✓" : ""}
+          </span>
+        ))}
+      </div>
       <div className="row">
         <span className="tag">{r.code.match(/.{4}/g)?.join(" ")}</span>
         <button className="icon" onClick={() => set(!qr)}>

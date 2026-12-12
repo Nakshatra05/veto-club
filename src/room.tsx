@@ -18,6 +18,17 @@ import { money, type View } from "./decision";
 import { predict, history } from "./learner";
 import { api, err, forget } from "./client";
 import { Invite, CopyButton, ErrorBox } from "./create";
+import { Venue } from "./planner";
+import { Proof } from "./proof";
+import {
+  Availability,
+  Celebration,
+  Itinerary,
+  Negotiation,
+  again,
+  startTime,
+  when,
+} from "./outings";
 const labels = ["Veto", "If needed", "Like", "Love"];
 const icons = [Ban, Meh, ThumbsUp, Heart];
 function Ballot({ r, done }: { r: View; done: (r: View) => void }) {
@@ -25,13 +36,30 @@ function Ballot({ r, done }: { r: View; done: (r: View) => void }) {
     r.mine?.votes ?? r.choices.map(() => -1),
   );
   const [cap, limit] = useState(String(r.mine?.cap ?? ""));
+  const [free, available] = useState(
+    r.mine?.free ?? r.times?.map(() => false) ?? [],
+  );
+  const [avoid, setAvoid] = useState("");
   const [busy, wait] = useState(false),
     [error, fail] = useState("");
   const [learn, toggle] = useState(
     localStorage.getItem("club.learn") === "yes",
   );
   const [examples] = useState(history);
-  const over = (i: number) => cap !== "" && r.choices[i].price > Number(cap);
+  const expensive = (i: number) =>
+    cap !== "" && r.choices[i].price > Number(cap);
+  const over = (i: number) =>
+    expensive(i) ||
+    avoid
+      .split(",")
+      .some(
+        (s) =>
+          s.trim() &&
+          [r.choices[i].label, r.choices[i].note]
+            .join(" ")
+            .toLowerCase()
+            .includes(s.trim().toLowerCase()),
+      );
   const handle = (i: number, k: number) =>
     rate(votes.map((v, j) => (j === i ? k : v)));
   return (
@@ -45,8 +73,9 @@ function Ballot({ r, done }: { r: View; done: (r: View) => void }) {
         fail("");
         try {
           const payload = {
-            votes: votes.map((x) => Math.max(0, x)),
-            cap: cap === "" ? null : Number(cap),
+            votes: votes.map((x, i) => (over(i) ? 0 : Math.max(0, x))),
+            cap: null,
+            free,
           };
           const updated = await api("vote", r.code, payload);
           if (learn) {
@@ -97,17 +126,42 @@ function Ballot({ r, done }: { r: View; done: (r: View) => void }) {
           />
         </label>
       )}
+      <details className="avoid">
+        <summary>Private deal breakers</summary>
+        <p className="tiny">
+          Veto labels containing these words. Filters run on this device.
+          Confirm dietary and accessibility needs with the venue.
+        </p>
+        <input
+          aria-label="Deal breakers"
+          value={avoid}
+          onChange={(e) => setAvoid(e.target.value)}
+          placeholder="e.g. seafood, stairs, bowling"
+        />
+      </details>
+      {!!r.times?.length && <Availability r={r} free={free} set={available} />}
+      <p className="tiny">
+        Your ballot sends ratings, vetoes and availability. Limits and keywords
+        stay on this device. Edits start from your last ratings.
+      </p>
       {r.choices.map((c, i) => {
         const guess = learn ? predict(c.label, examples) : null;
         return (
           <div key={i} className="ballot" role="group" aria-label={c.label}>
             <div className="row">
               <b>{c.label}</b>
-              {c.price > 0 && <strong>{money(c.price, r.currency)}</strong>}
+              {c.price > 0 && (
+                <strong>
+                  {c.estimated ? "≈ " : ""}
+                  {money(c.price, r.currency)}
+                </strong>
+              )}
             </div>
+            <Venue o={c} />
             {over(i) ? (
               <div className="notice peach">
-                <Ban size={18} /> Automatic veto · over your limit
+                <Ban size={18} /> Automatic veto ·{" "}
+                {expensive(i) ? "over your limit" : "keyword match"}
               </div>
             ) : (
               <>
@@ -158,6 +212,16 @@ function Ballot({ r, done }: { r: View; done: (r: View) => void }) {
         </span>
       </label>
       <ErrorBox message={error} />
+      {busy && (
+        <div role="status" className="sealing">
+          <div className="miniBox">
+            <span>✓</span>
+          </div>
+          {r.count === r.target - 1 && !r.mine
+            ? "Recording your vote and checking group consensus…"
+            : "Authenticating and checking your receipt…"}
+        </div>
+      )}
       <button className="btn" disabled={busy}>
         {busy
           ? "Sealing your ballot…"
@@ -175,7 +239,8 @@ function Ballot({ r, done }: { r: View; done: (r: View) => void }) {
     </form>
   );
 }
-const reasons = {time:"No time works for everyone. Try a new set of times.",
+const reasons = {
+  time: "No time works for everyone. Try a new set of times.",
   none: "Every plan crossed someone’s limit. Try a different time or add a free option for the next round.",
   only: "This was the only plan that cleared every veto and spending limit.",
   floor:
@@ -189,10 +254,14 @@ function Outcome({ r }: { r: View }) {
   const { winner, backup, reason } = r.result!;
   const show = (i: number) =>
     r.choices[i].label +
-    (r.choices[i].price ? " · " + money(r.choices[i].price, r.currency) : "");
+    (r.choices[i].price
+      ? " · " +
+        (r.choices[i].estimated ? "≈ " : "") +
+        money(r.choices[i].price, r.currency)
+      : "");
   const title = winner === null ? "No match this round" : show(winner);
   return (
-    <div className="stack panel lime">
+    <div className="stack panel lime reveal" role="status">
       <div className="tag">
         <PartyPopper /> Group decision · {r.count} votes
       </div>
@@ -209,23 +278,14 @@ function Outcome({ r }: { r: View }) {
             r.title +
             " — " +
             title +
+            (startTime(r) ? " · " + when(startTime(r)!) : "") +
             (backup !== null ? " (Backup: " + show(backup) + ")" : "") +
             " · Decided with Veto Club " +
             location.origin
           }
           label="Copy result"
         />
-        <button
-          className="btn small purple"
-          onClick={() => {
-            const { choices, target, title, currency } = r;
-            sessionStorage.setItem(
-              "club.again",
-              JSON.stringify({ choices, target, title, currency }),
-            );
-            location.assign("/new?again");
-          }}
-        >
+        <button className="btn small purple" onClick={() => again(r)}>
           <RotateCcw size={16} /> New round
         </button>
       </div>
@@ -289,10 +349,28 @@ export function Room({ code }: { code: string }) {
   }, [code]);
   useEffect(() => {
     if (r && !r.closed) {
-      const timer = setInterval(() => {
-        if (document.visibilityState === "visible") refresh();
-      }, 15000);
-      return () => clearInterval(timer);
+      let stop = false,
+        timeout: ReturnType<typeof setTimeout>;
+      const started = Date.now();
+      async function poll() {
+        if (stop) return;
+        if (document.visibilityState === "visible") await refresh();
+        if (!stop)
+          timeout = setTimeout(
+            poll,
+            Date.now() - started > 120000 ? 20000 : 4000,
+          );
+      }
+      timeout = setTimeout(poll, 4000);
+      const focus = () => {
+        if (!document.hidden) refresh();
+      };
+      document.addEventListener("visibilitychange", focus);
+      return () => {
+        stop = true;
+        clearTimeout(timeout);
+        document.removeEventListener("visibilitychange", focus);
+      };
     }
   }, [r?.closed, !!r]);
   if (!r)
@@ -320,7 +398,17 @@ export function Room({ code }: { code: string }) {
       </div>
       <ErrorBox message={error} />
       {r.closed ? (
-        <Outcome r={r} />
+        <>
+          <Outcome r={r} />
+          {r.result?.winner != null ? (
+            <>
+              <Celebration />
+              <Itinerary r={r} />
+            </>
+          ) : (
+            <Negotiation r={r} />
+          )}
+        </>
       ) : (
         <>
           <Invite r={r} refresh={refresh} />
@@ -350,6 +438,12 @@ export function Room({ code }: { code: string }) {
         </>
       )}
       {r.receipt && <Receipt key={r.receipt} r={r} />}
+      {r.proof && <Proof r={r} />}
+      {r.group && (
+        <a className="textlink" href={"/group/" + r.group}>
+          Back to group <ArrowRight />
+        </a>
+      )}
       {r.host && (
         <button
           className="icon danger"
@@ -374,4 +468,3 @@ export function Room({ code }: { code: string }) {
     </div>
   );
 }
-

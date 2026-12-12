@@ -1,20 +1,27 @@
-export type Place={name:string,lat:number,lon:number,source:string}
-export type Option = { label: string; price: number; place?:Place; next?:Place; note?:string; estimated?:boolean };
+export type Place = { name: string; lat: number; lon: number; source: string };
+export type Option = {
+  label: string;
+  price: number;
+  place?: Place;
+  next?: Place;
+  note?: string;
+  estimated?: boolean;
+};
 export type Plan = {
   title: string;
   choices: Option[];
   target: number;
   currency: string;
-  times?:string[];
-  group?:string;
+  times?: string[];
+  group?: string;
 };
-export type Ballot = { votes: number[]; cap: number | null; free?:boolean[] };
-export type Certificate={payload:string,signature:string,key:string}
+export type Ballot = { votes: number[]; cap: number | null; free?: boolean[] };
+export type Certificate = { payload: string; signature: string; key: string };
 export type Result = {
   winner: number | null;
   backup: number | null;
   reason: "none" | "only" | "floor" | "support" | "price" | "draw" | "time";
-  slot?:number|null;
+  slot?: number | null;
 };
 export type View = Plan & {
   code: string;
@@ -27,10 +34,21 @@ export type View = Plan & {
   anchored?: boolean;
   receipt?: string;
   did?: string;
-  proof?:Certificate;
+  proof?: Certificate;
 };
-export type Group={code:string,name:string,target:number,host:boolean,rooms:{code:string,title:string,created:number}[]}
-export type Draft=Plan & {source:string,city?:string,found:number,area?:string}
+export type Group = {
+  code: string;
+  name: string;
+  target: number;
+  host: boolean;
+  rooms: { code: string; title: string; created: number }[];
+};
+export type Draft = Plan & {
+  source: string;
+  city?: string;
+  found: number;
+  area?: string;
+};
 export type Day = {
   day: string;
   created: number;
@@ -53,11 +71,14 @@ export function decide(
   choices: Option[],
   ballots: Ballot[],
   order: number[],
-  times=0,
+  times = 0,
 ): Result {
   if (!ballots.length) throw Error("Empty group");
-  const slot=Array.from({length:times},(_,i)=>i).find(i=>ballots.every(b=>b.free?.[i]))
-  if(times&&slot===undefined)return {winner:null,backup:null,reason:"time",slot:null}
+  const slot = Array.from({ length: times }, (_, i) => i).find((i) =>
+    ballots.every((b) => b.free?.[i]),
+  );
+  if (times && slot === undefined)
+    return { winner: null, backup: null, reason: "time", slot: null };
   const ranked = choices
     .map(({ price }, i) => {
       const scores = ballots.map((b) =>
@@ -81,7 +102,7 @@ export function decide(
   const [a, b] = ranked;
   return {
     winner: a?.i ?? null,
-    ...(times?{slot}:{}),
+    ...(times ? { slot } : {}),
     backup: b?.i ?? null,
     reason: !a
       ? "none"

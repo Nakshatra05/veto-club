@@ -68,7 +68,10 @@ export async function read<T>(
   };
 }
 let local = Promise.resolve();
-export async function change<T>(path: string, fn: (current: T | null) => T|Promise<T>) {
+export async function change<T>(
+  path: string,
+  fn: (current: T | null) => T | Promise<T>,
+) {
   async function run() {
     for (let n = 0; n < 6; n++) {
       // Use the origin metadata version. Large responses can carry a weak

@@ -52,7 +52,7 @@ export async function api<T = View>(
     .catch(() => ({ error: "The service is unavailable. Please retry." }));
   if (!r.ok || out.error) throw Error(out.error || "Please try again.");
   if (out.did) localStorage.setItem("club.did", out.did);
-  if (out.code&&out.choices) {
+  if (out.code && out.choices) {
     const { code, title, created, host } = out;
     const last = recent();
     if (last[0]?.code !== code)

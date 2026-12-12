@@ -5,6 +5,8 @@ import { Create, Join, ErrorBox } from "./create";
 import { api, err, forget, recent } from "./client";
 import type { Stats } from "./decision";
 import "./app.css";
+import { Groups, Circle } from "./groups";
+import { Proof } from "./proof";
 function Rooms() {
   const [items, set] = useState(recent);
   const did = localStorage.getItem("club.did");
@@ -186,21 +188,34 @@ function Privacy() {
       <h4>Our server</h4>
       <p>
         The service receives your device secret over HTTPS and processes votes
-        and spending limits in memory. Rooms are encrypted before storage in
-        private Vercel Blob. The server holds the keys. This is not end-to-end
-        encryption. Use this for everyday plans with trusted groups, never
-        sensitive elections or confidential personal information.
+        and availability in memory. The web app converts spending limits and
+        keyword matches into vetoes locally. Rooms are encrypted before storage
+        in private Vercel Blob. The server holds the keys. This is not
+        end-to-end encryption. Use this for everyday plans with trusted groups,
+        never sensitive elections or confidential personal information.
       </p>
       <h4>Terminal 3</h4>
       <p>
         On creation and voting the server signs in with a device-specific key
         derived from your secret. The Terminal 3 sandbox receives authentication
-        data and, when enabled, an opaque commitment for receipt checks. Your
-        plans, ratings and budget are not sent to the network.
+        data and an opaque commitment for receipt checks. When the group is
+        complete, the dedicated agent sends numeric scores, public prices, slot
+        availability and a tie order to the sandbox contract. It receives no
+        names, room invitation, option labels, individual device IDs or budget
+        limits in that request. The application signs the resulting decision.
+      </p>
+      <h4>Planning and sharing</h4>
+      <p>
+        Plan it can process the question with a model through Vercel AI Gateway
+        if enabled. City and category searches use Open-Meteo and Photon. The
+        planner never receives ballots. Opening Maps or Calendar shares the
+        selected location or event with Google. Group links grant access to past
+        and future rounds. Keep them private.
       </p>
       <h4>Retention</h4>
       <p>
-        Access ends after 30 days. Encrypted data may remain in storage after
+        Room access ends after 30 days. Group links persist until their
+        organizer removes them. Encrypted data may remain in storage after
         expiry. The host can delete room data before expiry. Opaque network
         commitments and platform logs can persist. Our activity page shows
         aggregates based on keyed identity hashes, including the activity of
@@ -229,7 +244,14 @@ export function Workspace() {
         ) : page === "activity" ? (
           <Activity />
         ) : page === "rooms" ? (
-          <Rooms />
+          <div className="stack">
+            <Groups />
+            <Rooms />
+          </div>
+        ) : page === "group" && code ? (
+          <Circle code={code.toUpperCase()} />
+        ) : page === "verify" ? (
+          <Proof />
         ) : (
           <Privacy />
         )}

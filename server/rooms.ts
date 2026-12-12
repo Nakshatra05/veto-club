@@ -21,7 +21,12 @@ const price = z
   .min(0)
   .max(10000000)
   .refine((v) => Math.abs(100 * v - Math.round(100 * v)) < 1e-6);
-const place=z.object({name:z.string().trim().min(1).max(85),lat:z.number().min(-90).max(90),lon:z.number().min(-180).max(180),source:z.string().regex(/^(node|way|relation)\/[0-9]{1,15}$/)})
+const place = z.object({
+  name: z.string().trim().min(1).max(85),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  source: z.string().regex(/^(node|way|relation)\/[0-9]{1,15}$/),
+});
 export const plan = z
   .object({
     title: z.string().trim().min(3).max(100),
@@ -40,10 +45,26 @@ export const plan = z
       "AED",
     ]),
     target: z.number().int().min(2).max(30),
-    times:z.array(z.iso.datetime()).max(8).refine(t=>new Set(t).size===t.length).optional(),
-    group:z.string().regex(/^[A-Z2-9]{12}$/).optional(),
+    times: z
+      .array(z.iso.datetime())
+      .max(8)
+      .refine((t) => new Set(t).size === t.length)
+      .optional(),
+    group: z
+      .string()
+      .regex(/^[A-Z2-9]{12}$/)
+      .optional(),
     choices: z
-      .array(z.object({ label: z.string().trim().min(1).max(68), price,place:place.optional(),next:place.optional(),note:z.string().max(160).optional(),estimated:z.boolean().optional()}))
+      .array(
+        z.object({
+          label: z.string().trim().min(1).max(68),
+          price,
+          place: place.optional(),
+          next: place.optional(),
+          note: z.string().max(160).optional(),
+          estimated: z.boolean().optional(),
+        }),
+      )
       .min(2)
       .max(10),
   })
@@ -55,7 +76,7 @@ export const plan = z
 export const ballot = z.object({
   votes: z.array(z.number().int().min(0).max(3)).min(2).max(10),
   cap: price.nullable(),
-  free:z.array(z.boolean()).max(8).optional(),
+  free: z.array(z.boolean()).max(8).optional(),
 });
 export type Room = Plan & {
   code: string;
@@ -68,7 +89,7 @@ export type Room = Plan & {
   >;
   closed?: number;
   result?: Result;
-  proof?:View["proof"];
+  proof?: View["proof"];
 };
 export function fresh(p: Plan, code: string, owner: string): Room {
   const order = p.choices.map((_, i) => i);
@@ -84,7 +105,8 @@ export function cast(r: Room, id: string, b: Ballot) {
       409,
       "The group already reached a decision. Refresh to see it.",
     );
-  if ((b.free?.length??0)!==(r.times?.length??0))throw new Problem(400,"Check all proposed time slots.")
+  if ((b.free?.length ?? 0) !== (r.times?.length ?? 0))
+    throw new Problem(400, "Check all proposed time slots.");
   if (b.votes.length !== r.choices.length)
     throw new Problem(400, "Rate every option.");
   const receipt = digest(JSON.stringify([r.code, id, b])).slice(0, 32);
@@ -112,7 +134,9 @@ export function project(r: Room, id: string): View {
     closed,
     result,
     host: r.owner === id,
-    times:r.times,group:r.owner===id?r.group:undefined,proof:r.proof,
+    times: r.times,
+    group: r.owner === id ? r.group : undefined,
+    proof: r.proof,
     count: Object.keys(r.entries).length,
     mine: r.entries[id]?.ballot ?? null,
     anchored: r.entries[id]?.anchored,

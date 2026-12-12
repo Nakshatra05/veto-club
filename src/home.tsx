@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { Vault } from "./vault";
+import { Mode, Install } from "./theme";
+import { starters } from "./planner";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -43,6 +46,7 @@ export function Header() {
           </a>
         </nav>
         <div className="row">
+          <Mode />
           <a className="btn small paper" href="/rooms">
             <FolderOpen size={19} /> My rooms
           </a>
@@ -64,8 +68,10 @@ export function Footer() {
       <div className="wrap row">
         <Brand />
         <div className="row links">
+          <Install />
           <a href="/privacy">Privacy</a>
           <a href="/activity">Activity</a>
+          <a href="/verify">Verify</a>
           <a href={github} target="_blank" rel="noreferrer">
             GitHub ↗
           </a>
@@ -255,12 +261,7 @@ export function Home() {
         </div>
       </section>
       <section className="wrap section trust split">
-        <div className="lockart purple">
-          <ShieldCheck strokeWidth={1.6} />
-          <span>✦</span>
-          <b>✦</b>
-          <strong>SEALED VOTES</strong>
-        </div>
+        <Vault />
         <div>
           <div className="kicker">
             <KeyRound /> Behind your ballot
@@ -273,9 +274,9 @@ export function Home() {
           <p>
             Terminal 3 gives your browser a pseudonymous identity. Our server
             uses it to keep one ballot per device identity, encrypts stored room
-            data and shares only the group result. Your receipt checks a private
-            record on Terminal 3 without sending the network your ratings or
-            budget.
+            data and shares only the group result. The Terminal 3 mediator
+            checks anonymous ratings and availability in a sandbox enclave. Your
+            private price ceiling stays in this browser.
           </p>
           <a href="/privacy" className="textlink">
             What stays private <ArrowUpRight size={20} />
@@ -308,6 +309,42 @@ export function Home() {
             playsInline
             src="/walkthrough.mp4"
           />
+        </div>
+      </section>
+      <section className="section wrap">
+        <div className="kicker">Pick a starting point</div>
+        <h2>What’s on the agenda?</h2>
+        <div className="starterGrid">
+          {starters.map(({ icon: Icon, name }) => (
+            <a key={name} href={"/new?idea=" + name}>
+              <Icon size={44} strokeWidth={2.25} />
+              <b>{name}</b>
+              <ArrowUpRight size={20} />
+            </a>
+          ))}
+        </div>
+        <div className="featureList">
+          <div>
+            <b>Find real places</b>
+            <p>
+              Describe the outing and add a city. Review mapped venues,
+              directions and suggested costs.
+            </p>
+          </div>
+          <div>
+            <b>Compare schedules</b>
+            <p>
+              Offer several times. The first one that works for everyone appears
+              on the final plan.
+            </p>
+          </div>
+          <div>
+            <b>Keep the group</b>
+            <p>
+              Share a recurring link, start the next round and export your
+              decision as a story card.
+            </p>
+          </div>
         </div>
       </section>
       <section id="faq">
