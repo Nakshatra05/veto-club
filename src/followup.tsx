@@ -47,7 +47,7 @@ export function Deadline({ r }: { r: View }) {
         "VERSION:2.0",
         "PRODID:-//Veto Club//Votes//EN",
         "BEGIN:VEVENT",
-        "UID:vote-" + r.code + "@veto-club.vercel.app",
+        "UID:vote-" + crypto.randomUUID() + "@veto-club.vercel.app",
         "DTSTAMP:" + stamp(Date.now()),
         "DTSTART:" + stamp(end - 60000),
         "DTEND:" + stamp(end),

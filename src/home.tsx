@@ -91,7 +91,7 @@ const faq = [
   ],
   [
     "Can I change my mind?",
-    "Yes. Open the room in the same browser and edit your ballot before the final person votes. The room closes automatically when it reaches the chosen group size.",
+    "Yes. Open the room in the same browser and edit your ballot while voting is open. Voting ends on the last ballot, at the deadline or at the earliest proposed time, whichever comes first.",
   ],
   [
     "Do I need an account or a wallet?",

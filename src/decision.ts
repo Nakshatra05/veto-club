@@ -4,10 +4,6 @@ export type Place = {
   lon: number;
   source: string;
   address?: string;
-  hours?: string;
-  cuisine?: string;
-  vegetarian?: string;
-  fee?: string;
 };
 export type Reply = "yes" | "maybe" | "no" | "attended";
 export type Option = {

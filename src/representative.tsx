@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Bot, ShieldCheck, Trash2, Sparkles, ArrowRight } from "lucide-react";
 import { advise, blank, key, saved, type Profile } from "./advisor";
 import { history } from "./learner";
@@ -132,9 +132,14 @@ export function Suggest({
   r: View;
   apply: (v: ReturnType<typeof advise>, p: Profile) => void;
 }) {
-  const [p] = useState(saved),
+  const [p, refresh] = useState(saved),
     [msg, note] = useState(""),
     [busy, set] = useState(false);
+  useEffect(() => {
+    const sync = () => refresh(saved());
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
   if (!p)
     return (
       <a className="textlink tiny" href="/agent" target="_blank">
@@ -144,6 +149,7 @@ export function Suggest({
   async function run(p: Profile) {
     set(true);
     let origin: undefined | { lat: number; lon: number };
+    let warning = "";
     if (p.radius && r.choices.some((o) => o.place)) {
       try {
         const pos = await new Promise<GeolocationPosition>((yes, no) =>
@@ -151,9 +157,7 @@ export function Suggest({
         );
         origin = { lat: pos.coords.latitude, lon: pos.coords.longitude };
       } catch {
-        note("Location unavailable. Distance unchecked.");
-        set(false);
-        return;
+        warning = " Location unavailable. Check travel distance manually.";
       }
     }
     const advice = advise(p, r, history(), origin);
@@ -164,6 +168,7 @@ export function Suggest({
         " of " +
         r.choices.length +
         " ratings drafted. Review all ratings and times." +
+        warning +
         (p.budget && p.currency !== r.currency
           ? " Currency differs. Set your limit manually."
           : "") +

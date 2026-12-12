@@ -26,11 +26,41 @@ Use it for meals, trips, meeting times, movie nights and team outings. It is des
 
 ## From a request to a real outing
 
+### A representative that works on your device
+
+Open [My representative](https://veto-club.vercel.app/agent) and save the preferences you want to reuse. On the ballot, choose **Draft my ballot**. The [local advisor](src/advisor.ts) considers your preferences and any opt-in rating history.
+
+| Preference               | How the draft uses it                                                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spending ceiling         | Excludes options above the amount in the matching currency. A different currency needs a new limit.                                               |
+| Interests and exclusions | Matches words in the plan and notes. Exclusions take priority. An unfamiliar option is left for you to rate.                                      |
+| Dietary needs            | Shows a private note to check ingredients. The app cannot verify food safety.                                                                     |
+| Hours                    | Preselects times in your browser’s time zone, including overnight windows.                                                                        |
+| Travel radius            | With permission, uses straight-line distance to the mapped first stop. Your coordinates stay on the device. Unmapped options need a manual check. |
+
+Nothing is submitted until you review and seal the ballot. Local preferences are stored in the browser profile. Use **Erase preferences** on the representative page to remove them. Learned rating history is managed separately in **My rooms → Manage this device**.
+
+### Planning tools
+
+- **Optional on-device chat.** Open **Brainstorm with local AI**. After an explicit download, [Qwen 2.5 0.5B Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) runs through [wllama](https://github.com/ngxson/wllama) in a browser worker. The first download is about 491 MB. It works best on a modern desktop with spare memory. The model can be wrong. Chat stays in the tab. Selecting a response copies it to the request field for review. Only pressing **Plan it** or **Refine** sends that request to the planner.
+- **Follow-ups.** After a request, try “for eight friends”, “Sunday at noon” or “make it cheaper”. Refinements replace the editable draft. They work without the language model. Review costs, times and group size before opening a room.
+- **Interactive map.** Explore first stops and optional second stops on [Leaflet](https://leafletjs.com/) with OpenStreetMap tiles. Dashed lines connect the stops. Use the directions link for turn-by-turn navigation. **Show photos nearby** requests attributed [Wikimedia Commons](https://commons.wikimedia.org/) images within one kilometre. Photos may show surrounding landmarks. Each photo links to its original author and license details.
+
 - **A starting point in plain English.** The [planner](server/planner.ts) combines phrase matching and a [cosine similarity classifier](server/intent.ts) with date parsing in the host’s browser. A separate city field overrides the inferred city. A second activity can add a nearby stop. Set the currency first. A budget in the request is a public planning constraint. Save personal limits for the private ballot.
 - **Places with provenance.** [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) locates the city. [Photon](https://photon.komoot.io/) supplies nearby listings from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Results are cached for up to an hour per instance. Coverage varies. If listings are unavailable, generic suggestions remain editable. Prices are category estimates. Follow the map and reviews links to check menus, ratings, hours and accessibility before committing.
 - **Schedules without a public attendance grid.** Times are stored in UTC and displayed in each browser’s time zone. The first mutually available time in host order wins. If nobody shares a slot, the room returns a scheduling conflict. An empty selection means the voter cannot attend any offered time.
 - **Recurring crews.** In [My rooms](https://veto-club.vercel.app/rooms), create a group and share its link once. Only the organizer can post rounds there. Anyone with the link can see listed rounds, including future ones. Deleting a group removes the directory. Delete individual rooms separately.
 - **Phone-friendly planning.** The installable site includes a light and dark theme, reduced motion, QR invites, a 3D ballot box with an illustrated fallback and a downloadable 1080 × 1350 result card. The service worker caches static assets only. Voting, receipt checks and sync need a connection.
+
+### What if nobody agrees?
+
+Each voter can opt into three optional **Plan B** ideas privately. When every original plan is vetoed but there is a shared time, the API checks for a fallback that every person explicitly selected. If one exists, the delegated agent runs a second contract check on binary preferences. The first unanimous option in the displayed order is proposed. Its hash is included in the signed record. No veto is overridden and the proposal requires a new vote. If scheduling is the issue, a fresh round proposes alternative times.
+
+### Organizing and attendance
+
+Set a deadline up to 30 days ahead. The earliest proposed outing also acts as a voting cutoff. A room that misses quorum expires without a winner. Hosts can start another round. Copy a reminder, open the Telegram share chooser or download an iCalendar reminder. The app sends no automatic messages.
+
+The [clubhouse](https://veto-club.vercel.app/rooms) checks the latest ten rooms saved in your browser and separates open votes, upcoming outings and history. After a match, voters can RSVP and change their answer. Once a scheduled outing starts they can check in. The room shows totals and your own reply. Check-ins are self-reported. RSVP changes never alter the signed vote.
 
 ## Decision policy
 
@@ -51,6 +81,8 @@ The recommendation uses an inspectable [constraint solver](src/decision.ts). No 
 
 ## Architecture
 
+[Trace a ballot interactively](https://veto-club.vercel.app/technology)
+
 ```mermaid
 sequenceDiagram
   participant B as Browser
@@ -67,6 +99,10 @@ sequenceDiagram
   opt Final ballot
     S->>T: Delegated agent calls decide with numeric inputs
     T-->>S: Winner, backup, reason and time index
+    opt All vetoed with a shared alternative
+      S->>T: Check binary fallback selections
+      T-->>S: First unanimous proposal
+    end
     S->>S: Compare with reference and sign the decision
   end
   S->>V: Conditional authenticated ciphertext write

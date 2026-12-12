@@ -336,7 +336,7 @@ export function Planner({
         </div>
       )}
       {error && <div role="alert">{error}</div>}
-      {done && (
+      {done && !busy && (
         <div role="status" className="report">
           <b>
             <CheckCircle2 size={17} /> {done.source} · {done.choices.length}{" "}
@@ -346,7 +346,7 @@ export function Planner({
             {done.found
               ? done.found + " mapped places near " + done.area + "."
               : done.city
-                ? "No live listings found. Try a different city or use these general ideas."
+                ? "No mapped places in this shortlist. Try a different budget or city, or use these general ideas."
                 : "Add a city to find real places."}{" "}
             Review the prices, times and locations before sharing. Costs are
             estimates.

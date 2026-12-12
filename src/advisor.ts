@@ -43,7 +43,7 @@ export const contains = (s: string, keywords: string) =>
     .split(",")
     .some((k) => k.trim() && s.toLowerCase().includes(k.trim()));
 export const describe = (o: Option) =>
-  [o.label, o.place?.cuisine, o.next?.name, o.note].filter(Boolean).join(" ");
+  [o.label, o.next?.name, o.note].filter(Boolean).join(" ");
 export function advise(
   p: Profile,
   plan: Plan,

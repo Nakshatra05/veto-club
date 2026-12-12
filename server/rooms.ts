@@ -27,10 +27,6 @@ const place = z.object({
   lon: z.number().min(-180).max(180),
   source: z.string().regex(/^(node|way|relation)\/[0-9]{1,15}$/),
   address: z.string().max(110).optional(),
-  hours: z.string().max(160).optional(),
-  cuisine: z.string().max(90).optional(),
-  vegetarian: z.string().max(36).optional(),
-  fee: z.string().max(55).optional(),
 });
 export const plan = z
   .object({

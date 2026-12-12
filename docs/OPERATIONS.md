@@ -42,6 +42,14 @@ The release artifact is checked in at `contract/consensus.wasm`. Compare its SHA
 
 ### Planning services
 
+The **local chat** is independent of the optional Gateway. It uses an explicit download of a pinned Qwen GGUF from Hugging Face. The browser may retain the weights in origin-private storage. **Clear chat and unload** releases the session. Clearing all site data also removes device identity and host access. Do not recommend it as routine cleanup. The lightweight planner remains usable without downloading weights.
+
+The map loads only on request. Tile requests use an origin-only referrer. Maintain visible attribution, respect the [tile policy](https://operations.osmfoundation.org/policies/tiles/) and switch to hosted capacity before a large rollout. Photo searches use the Commons API and filter to attributed images. Keep the service worker away from third-party tiles, model downloads and API data. Geolocation is limited to the current origin and requested only for the optional radius preference.
+
+The overview endpoint accepts at most ten room codes per call and returns summaries. Deadline expiry is computed on reads and checked on each vote, including inside the conditional write. A reminder is a local calendar export. Attendance is updated per room seat after a match. For small groups, changing totals can reveal a person's response.
+
+Test the conflict path with two different vetoes and the same Plan B checkbox on both ballots. Expect a signed no-match with a verified proposal. Repeat without mutual consent and confirm that no proposal is reported. A failed second contract call must leave the room open.
+
 The built-in English planner runs without an API key. A city search calls Open-Meteo and Photon. Confirm attribution and traffic limits or provision your own services before high-volume use. Costs are estimates per activity. A location failure still produces editable, generic suggestions.
 
 The optional model path is off by default. Only enable `ENABLE_REMOTE_PLANNER=1` on a verified Vercel AI Gateway account. It uses deployment OIDC or a server-only `AI_GATEWAY_API_KEY`. Set `AI_GATEWAY_MODEL` to a compatible zero-priced model. The server checks the price catalog, validates model output and falls back to built-in planning on failure. Only public planning fields are passed to the provider. The compromise feature can send the room question. Never put private details in an outing request.
