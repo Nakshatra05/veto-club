@@ -16,6 +16,7 @@
     "@fontsource/space-mono": "^5.3.1",
     "@terminal3/t3n-sdk": "^5.47.1",
     "@vercel/blob": "^2.9.0",
+    "@vercel/oidc": "^3.8.10",
     "canvas-confetti": "^1.9.4",
     "chrono-node": "^2.10.3",
     "ethers": "^6.17.0",
