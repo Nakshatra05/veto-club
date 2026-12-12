@@ -697,6 +697,18 @@ footer {
     width: 86%;
   }
 }
+#watch {
+  background: var(--lime);
+  border-top: var(--line);
+}
+#watch video {
+  width: 100%;
+  aspect-ratio: 16/9;
+  border: var(--line);
+  box-shadow: var(--shadow);
+  background: var(--ink);
+  border-radius: 14px;
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *:before,

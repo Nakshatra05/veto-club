@@ -62,3 +62,25 @@ export async function commit(receipt: string, write: boolean) {
   if (write) await tenant.maps.entrySet(tail, key, value);
   return (await tenant.maps.entryGet(tail, key)) === value;
 }
+// Only expose accounting quantities to authenticated operators. Omit notes,
+// counterparties, private keys and SDK session details.
+export async function usage() {
+  const { client, did } = await ledger();
+  const { balance, entries, next_cursor } = await client.getUsage({
+    limit: 200,
+    kinds: ["charge"],
+  });
+  return {
+    did,
+    network: "sandbox",
+    asOf: new Date().toISOString(),
+    availableBaseUnits: balance.available,
+    morePages: next_cursor != null,
+    charges: entries.map(({ seq_no, amount, timestamp_ms, direction }) => ({
+      seq_no,
+      amount,
+      timestamp_ms,
+      direction,
+    })),
+  };
+}

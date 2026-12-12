@@ -36,6 +36,7 @@ export function Header() {
         <nav className={open ? "show" : ""} onClick={() => set(false)}>
           <a href="/#how">How it works</a>
           <a href="/#rules">The rules</a>
+          <a href="/#watch">Watch</a>
           <a href="/#faq">FAQ</a>
           <a className="mob" href="/join">
             Join a room
@@ -272,11 +273,41 @@ export function Home() {
           <p>
             Terminal 3 gives your browser a pseudonymous identity. Our server
             uses it to keep one ballot per device identity, encrypts stored room
-            data and shares only the group result.
+            data and shares only the group result. Your receipt checks a private
+            record on Terminal 3 without sending the network your ratings or
+            budget.
           </p>
           <a href="/privacy" className="textlink">
             What stays private <ArrowUpRight size={20} />
           </a>
+        </div>
+      </section>
+      <section id="watch">
+        <div className="wrap section split">
+          <div>
+            <div className="kicker">56 seconds · Product tour</div>
+            <h2>
+              Friday night,
+              <br />
+              decided.
+            </h2>
+            <p>
+              See a group choose between three plans with a private $20 spending
+              limit. Follow the vote from the first invite to a verified
+              Terminal 3 receipt.
+            </p>
+            <a className="textlink" href="/new">
+              Make your own plans <ArrowRight size={18} />
+            </a>
+          </div>
+          <video
+            aria-label="Veto Club product tour with on-screen text and music"
+            poster="/social.png"
+            preload="none"
+            controls
+            playsInline
+            src="/walkthrough.mp4"
+          />
         </div>
       </section>
       <section id="faq">

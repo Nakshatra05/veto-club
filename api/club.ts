@@ -1,4 +1,4 @@
-import { commit, prepare } from "../server/ledger.js";
+import { commit, prepare, usage } from "../server/ledger.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomInt } from "node:crypto";
 import { z } from "zod";
@@ -103,7 +103,7 @@ async function processRequest(req: IncomingMessage) {
     process.env.PROVISION_TOKEN &&
     req.headers.authorization === "Bearer " + process.env.PROVISION_TOKEN
   )
-    return prepare();
+    return req.headers["x-club-operation"] === "usage" ? usage() : prepare();
   const { action, token, code, data } = input.parse(await body(req));
   limit(
     String(req.headers["x-forwarded-for"] || req.socket.remoteAddress),
@@ -152,6 +152,11 @@ async function processRequest(req: IncomingMessage) {
   }
   const p = action === "create" ? plan.parse(data) : null;
   const b = action === "vote" ? ballot.parse(data) : null;
+  if (process.env.VERCEL && !process.env.T3N_API_KEY)
+    throw new Problem(
+      503,
+      "Terminal 3 receipts are unavailable. Try again later.",
+    );
   const before = b ? exists((await read<Room>(path))?.data ?? null) : null;
   const did = await identify(token).catch((e) => {
     console.error("Terminal 3 authentication failed", e.name);
