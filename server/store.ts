@@ -4,7 +4,7 @@ import {
   randomBytes,
   createHmac,
 } from "node:crypto";
-import { get, put, del, BlobPreconditionFailedError } from "@vercel/blob";
+import { get, put, del, head, BlobNotFoundError, BlobPreconditionFailedError } from "@vercel/blob";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 const cloud = !!process.env.VERCEL;
 const root =
@@ -64,7 +64,16 @@ let local = Promise.resolve();
 export async function change<T>(path: string, fn: (current: T | null) => T) {
   async function run() {
     for (let n = 0; n < 6; n++) {
+      // Use the origin metadata version. Large responses can carry a weak
+      // CDN entity tag after compression. Fetch *before* reading the body so
+      // a writer arriving between the two calls invalidates the condition.
+      const version=cloud ? await head(path).catch(e=>{
+        if(e instanceof BlobNotFoundError)return null
+        throw e
+      }) : null
       const last = await read<T>(path);
+      if(cloud && Boolean(last)!==Boolean(version))continue
+      if(last && version)last.tag=version.etag
       const next = fn(last?.data ?? null);
       const payload = seal(path, next);
       if (!cloud) {
@@ -104,3 +113,4 @@ export async function change<T>(path: string, fn: (current: T | null) => T) {
   );
   return result;
 }
+
