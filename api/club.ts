@@ -1,3 +1,4 @@
+import {configure} from "../server/mediator.js";
 import { commit, prepare, usage } from "../server/ledger.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomInt } from "node:crypto";
@@ -103,7 +104,7 @@ async function processRequest(req: IncomingMessage) {
     process.env.PROVISION_TOKEN &&
     req.headers.authorization === "Bearer " + process.env.PROVISION_TOKEN
   )
-    return req.headers["x-club-operation"] === "usage" ? usage() : prepare();
+    return req.headers["x-club-operation"]==="mediator"?configure(): req.headers["x-club-operation"] === "usage" ? usage() : prepare();
   const { action, token, code, data } = input.parse(await body(req));
   limit(
     String(req.headers["x-forwarded-for"] || req.socket.remoteAddress),
@@ -249,3 +250,4 @@ export default async function handler(
     res.end(JSON.stringify({ error: issue.message }));
   }
 }
+

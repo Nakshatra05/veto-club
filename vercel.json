@@ -1,8 +1,8 @@
 {
   "functions": {
     "api/club.ts": {
-      "includeFiles": "node_modules/@terminal3/t3n-sdk/dist/wasm/**",
-      "maxDuration": 45
+      "includeFiles": "{node_modules/@terminal3/t3n-sdk/dist/wasm/**,contract/consensus.wasm}",
+      "maxDuration": 60
     }
   },
   "rewrites": [
@@ -43,3 +43,4 @@
     }
   ]
 }
+

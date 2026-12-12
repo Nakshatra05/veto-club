@@ -1,0 +1,12 @@
+package z:veto-consensus@1.0.0;
+world veto-consensus {
+  export contracts;
+}
+interface contracts {
+  record generic-input {
+    input: option<list<u8>>,
+    user-profile: option<list<u8>>,
+    context: option<list<u8>>,
+  }
+  decide: func(req: generic-input) -> result<list<u8>, string>;
+}
