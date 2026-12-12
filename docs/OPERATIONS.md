@@ -16,16 +16,44 @@ curl -fsS -X POST "$CLUB_ORIGIN/api/club" \
   -H "Content-Type: application/json" -d '{}'
 ```
 
-Look for `matched: true`. This calls tenant discovery or claim, creates the restricted map, writes a version marker and checks the result. A stage error means setup is incomplete even if the HTTP status is 200. Retry only after reviewing the error. Do not expose setup output in client logs. Remove the provision token and redeploy to disable the management features when not needed.
+Look for `matched: true`. This calls tenant discovery or claim, creates the restricted map, writes a version marker and checks the result. A stage error means setup is incomplete even if the HTTP status is 200. Retry only after reviewing the error. Do not expose setup output in client logs.
+
+6. On a funded sandbox tenant, provision the mediator. This creates an organization and an agent, registers the packaged WASM, funds the agent with **50 sandbox credits**, delegates `decide` and tests a two-person decision. Run once, in sequence. Treat the encrypted `mediator-v1` object as essential state.
+
+```sh
+curl -fsS -X POST "$CLUB_ORIGIN/api/club" \
+  -H "Authorization: Bearer $PROVISION_TOKEN" \
+  -H "X-Club-Operation: mediator" \
+  -H "Content-Type: application/json" -d '{}'
+```
+
+Expect stage `verify`, a contract and agent ID, and a result with winner 1 and slot 1. The provisioning routine saves successful steps. Reconcile any timed-out operation with the tenant before retrying, especially funding. A second call checks the packaged hash and executes a live test. Run again after day 75 and before the delegation expires to refresh the grant. Monitor the agent balance separately. Funding is a one-time allocation and there is no automatic top-up. Remove the provision token and redeploy to disable the management features when not needed.
+
+### Contract and record verification
+
+```sh
+rustup target add wasm32-wasip2
+cargo test --release --locked --manifest-path contract/Cargo.toml
+cargo build --release --locked --target wasm32-wasip2 --manifest-path contract/Cargo.toml
+node scripts/verify.mjs veto-decision.json
+```
+
+The release artifact is checked in at `contract/consensus.wasm`. Compare its SHA-256 with the registration response. Builds from different compiler versions may differ. Roll out changed code under a new contract version with a migration for the mediator state. The CLI pins the public key for the hosted service. For an independent installation, supply your own trusted base64 SPKI key as the second argument. Pin it through a trusted channel before verification. The browser verifier fetches the deployment’s current public key.
+
+### Planning services
+
+The built-in English planner runs without an API key. A city search calls Open-Meteo and Photon. Confirm attribution and traffic limits or provision your own services before high-volume use. Costs are estimates per activity. A location failure still produces editable, generic suggestions.
+
+The optional model path is off by default. Only enable `ENABLE_REMOTE_PLANNER=1` on a verified Vercel AI Gateway account. It uses deployment OIDC or a server-only `AI_GATEWAY_API_KEY`. Set `AI_GATEWAY_MODEL` to a compatible zero-priced model. The server checks the price catalog, validates model output and falls back to built-in planning on failure. Only public planning fields are passed to the provider. The compromise feature can send the room question. Never put private details in an outing request.
 
 ## Secrets and trust boundaries
 
-| Value | Purpose |
-| --- | --- |
-| `CLUB_SECRET` | Root for HMAC-separated keys for ciphertext, browser-derived signing identities, seats and receipt commitments |
-| `T3N_API_KEY` | Server-side signing key for the funded sandbox tenant |
-| `BLOB_READ_WRITE_TOKEN` | Read and update encrypted objects in the attached store |
-| `PROVISION_TOKEN` | Optional operator access for setup, usage and authorized QA exclusion |
+| Value                   | Purpose                                                                                                        |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `CLUB_SECRET`           | Root for HMAC-separated keys for ciphertext, browser-derived signing identities, seats and receipt commitments |
+| `T3N_API_KEY`           | Server-side signing key for the funded sandbox tenant                                                          |
+| `BLOB_READ_WRITE_TOKEN` | Read and update encrypted objects in the attached store                                                        |
+| `PROVISION_TOKEN`       | Optional operator access for setup, usage and authorized QA exclusion                                          |
 
 The public browser has no application signing secret. Its own random token is a bearer credential stored in local storage. Never share browser state, request bodies, unmasked recordings of real ballots or HAR files. The server can process plaintext. Device authentication proves control of a derived signing identity and does not establish unique human identity. No recovery or identity merging is provided.
 
@@ -35,7 +63,8 @@ The T3 tenant map has explicit empty contract reader and writer lists. The tenan
 
 ## Runtime checks
 
-- Check `/new`, `/join`, `/rooms`, `/activity`, `/privacy` and a nested room link after every change to rewrites. Check mobile layouts and reduced motion.
+- Check `/new`, `/join`, `/rooms`, `/activity`, `/privacy`, `/verify` and nested group and room links after every change to rewrites. Check mobile layouts and reduced motion.
+- Test two time options, with only the second shared by all. Verify the selected time, receipt inclusion, offline signature and calendar link. Modifying the signed payload must fail verification.
 - Create a room for three browsers. Give two voters a preference for a plan above the third voter's budget. Confirm the cheaper plan wins and that no guest sees another ballot. Check a receipt, refresh the result and delete from the host. The former link should return 404.
 - For automated production QA, inject the operator token as `x-qa` only on same-origin API requests to a trusted deployment. This skips the metrics update. It does not bypass authentication, T3 writes, scoring or tenant charges. Never put it into client code. Prefer a separate test deployment for regular testing.
 - Check a no-match round and two edits from one browser. Both edits must occupy just one seat. The API should return 409 for late submissions and 403 for guest deletion.
@@ -49,9 +78,8 @@ The tenant ledger can include setup and QA. A device login does not by itself es
 
 ## Failure modes and limits
 
-- **Terminal 3 failure.** Writes require a live handshake. A configured tenant must also read back its ballot commitment. Check the network and quotas, then refresh the room before retrying. No fake identities or receipt substitutions are generated.
+- **Terminal 3 failure.** Room creation and voting require a live handshake. A configured tenant must also read back its ballot commitment. The final vote additionally requires a successful contract invocation agreeing with the local policy. Check the network, grant, agent balance and quotas, then refresh before retrying. No fake identities or receipt substitutions are generated.
 - **Storage conflict.** Writes read origin metadata first and retry conditional updates up to six times. If a request times out, check the current ballot before trying again. An API rejection after a room closes preserves the accepted result.
 - **Abuse.** Per-instance IP throttling is a first line of defense. Instances do not share counters. Before a high-volume rollout, add account-wide firewall limits, spending alerts and a dedicated transactional store for counters. A forwarded invite can consume open seats.
 - **Retention.** Room access expires after 30 days. Encrypted objects may persist beyond that point. Host deletion removes the private room object. Platform logs, local preference history and opaque T3 records have separate lifetimes. Use a scheduled purge and a reviewed retention policy before collecting sensitive data.
 - **Scaling.** The shared activity object is intended for initial cohorts. Move aggregation to a durable event pipeline before heavy concurrent use. This service is for everyday group plans and has no independent privacy audit.
-

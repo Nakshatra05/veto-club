@@ -1,4 +1,36 @@
 import { test } from "node:test";
+import { summarize } from "../server/activity.js";
+test("Activity deduplicates hosts, expires old entries and reveals no tags", () => {
+  const base = {
+    hosts: ["privateTag"],
+    created: 1,
+    devices: ["privateTag"],
+    ballots: 0,
+    closed: 0,
+  };
+  const stats = summarize(
+    {
+      "2030-01-01": { ...base, hosts: ["expired"] },
+      "2030-01-02": base,
+      "2030-01-31": {
+        ...base,
+        hosts: ["privateTag", "otherTag", "otherTag"],
+        devices: ["privateTag", "otherTag"],
+        created: 3,
+        closed: 2,
+        matched: 1,
+      },
+    },
+    Date.parse("2030-01-31T01:00:00Z"),
+  );
+  assert.equal(stats.days.length, 2);
+  assert.equal(stats.unique, 2);
+  assert.equal(stats.hosts, 2);
+  assert.equal(stats.repeat, 2);
+  assert.equal(stats.days[0].matched, 1);
+  assert.equal(stats.days[0].hosts, 2);
+  assert.ok(!JSON.stringify(stats).includes("Tag"));
+});
 import assert from "node:assert/strict";
 import { parsePlan, draft } from "../server/planner.js";
 import { fresh, cast, project, plan } from "../server/rooms.js";

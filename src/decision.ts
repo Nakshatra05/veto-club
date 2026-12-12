@@ -55,8 +55,15 @@ export type Day = {
   ballots: number;
   closed: number;
   devices: number;
+  hosts: number;
+  matched: number;
 };
-export type Stats = { days: Day[]; unique: number };
+export type Stats = {
+  days: Day[];
+  unique: number;
+  hosts: number;
+  repeat: number;
+};
 export const money = (n: number, currency: string) =>
   new Intl.NumberFormat("en", {
     style: "currency",

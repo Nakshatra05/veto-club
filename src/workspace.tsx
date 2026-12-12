@@ -109,6 +109,19 @@ function Activity() {
               </div>
             ))}
           </div>
+          <div className="notice tiny">
+            <div>
+              <b>
+                {data.hosts} hosts · {data.repeat} repeat hosts ·{" "}
+                {data.days.reduce((sum, d) => sum + d.matched, 0)} plans agreed
+              </b>
+              <p>
+                A repeat host created at least two rooms in this window. A
+                decision counts as an agreed plan only when everyone could
+                accept it.
+              </p>
+            </div>
+          </div>
           {data.days.length > 0 ? (
             <>
               <table>
@@ -138,11 +151,17 @@ function Activity() {
                   "data:text/csv;charset=utf-8," +
                   encodeURIComponent(
                     [
-                      "day_utc,devices,rooms,ballots,closed",
+                      "day_utc,devices,rooms,ballots,closed,unique_hosts,agreed_plans",
                       ...data.days.map((d) =>
-                        [d.day, d.devices, d.created, d.ballots, d.closed].join(
-                          ",",
-                        ),
+                        [
+                          d.day,
+                          d.devices,
+                          d.created,
+                          d.ballots,
+                          d.closed,
+                          d.hosts,
+                          d.matched,
+                        ].join(","),
                       ),
                     ].join("\n"),
                   )

@@ -1,4 +1,5 @@
 import { configure } from "../server/mediator.js";
+import { summarize, cutoff, type Totals } from "../server/activity.js";
 import { certify, publicKey } from "../server/proof.js";
 import { draft } from "../server/planner.js";
 import { group, attach, removeGroup } from "../server/groups.js";
@@ -22,15 +23,12 @@ const makeCode = () =>
   Array.from({ length: 12 }, () => alphabet[randomInt(alphabet.length)]).join(
     "",
   );
-type Totals = Record<
-  string,
-  { devices: string[]; created: number; ballots: number; closed: number }
->;
 const metrics = "activity-v1";
 async function record(
   did: string,
   kind: "created" | "ballots",
   closed = false,
+  matched = false,
 ) {
   const date = new Date().toISOString().slice(0, 10);
   await change<Totals>(metrics, (current) => {
@@ -45,8 +43,10 @@ async function record(
     if (closed) d.closed++;
     const tag = digest("stats:" + did).slice(0, 24);
     if (!d.devices.includes(tag)) d.devices.push(tag);
+    if (kind === "created") (d.hosts ??= []).push(tag);
+    if (matched) d.matched = (d.matched ?? 0) + 1;
     for (const day of Object.keys(all))
-      if (Date.parse(day) < Date.parse(date) - 29 * 86400000) delete all[day];
+      if (Date.parse(day) < cutoff(Date.now())) delete all[day];
     return all;
   }).catch(() => console.error("Counting activity failed"));
 }
@@ -127,21 +127,11 @@ async function processRequest(req: IncomingMessage) {
   const { action, token, code, data } = input.parse(await body(req));
   limit(
     String(req.headers["x-forwarded-for"] || req.socket.remoteAddress),
-    !["activity", "view"].includes(action),
+    !["activity", "view", "group", "publicKey"].includes(action),
   );
   if (action === "activity") {
     const stats = (await read<Totals>(metrics))?.data || {};
-    const days = Object.entries(stats)
-      .filter(
-        ([day]) =>
-          Date.parse(day) >=
-          Date.parse(new Date().toISOString().slice(0, 10)) - 29 * 86400000,
-      )
-      .sort(([a], [b]) => b.localeCompare(a));
-    return {
-      unique: new Set(days.flatMap(([, d]) => d.devices)).size,
-      days: days.map(([day, d]) => ({ ...d, day, devices: d.devices.length })),
-    };
+    return summarize(stats);
   }
   if (!token) throw new Problem(401, "Device token required.");
   if (action === "publicKey") return { key: publicKey() };
@@ -240,7 +230,12 @@ async function processRequest(req: IncomingMessage) {
       req.headers["x-qa"] === process.env.PROVISION_TOKEN
     )
   )
-    await record(did, p ? "created" : "ballots", !!updated.closed);
+    await record(
+      did,
+      p ? "created" : "ballots",
+      !!updated.closed,
+      updated.result?.winner != null,
+    );
   if (p?.group)
     await attach(updated, token).catch(() =>
       console.error("Group link failed"),

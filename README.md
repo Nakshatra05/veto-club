@@ -6,7 +6,7 @@
 
 [![Veto Club. Group plans, zero drama.](public/social.png)](https://veto-club.vercel.app/)
 
-[Watch the 56-second product walkthrough](https://veto-club.vercel.app/walkthrough.mp4) · [Deployment guide](docs/OPERATIONS.md)
+[Watch the 56-second product walkthrough](https://veto-club.vercel.app/walkthrough.mp4) · [Verify a decision](https://veto-club.vercel.app/verify) · [Deployment guide](docs/OPERATIONS.md)
 
 ## Why this exists
 
@@ -18,22 +18,30 @@ Use it for meals, trips, meeting times, movie nights and team outings. It is des
 
 ## Try it with a friend
 
-1. [Create a room](https://veto-club.vercel.app/new). Enter a question, a group size including yourself, and 2–10 plans. You can set per-person costs in one currency.
+1. [Create a room](https://veto-club.vercel.app/new). Try “Dinner in Delhi for six friends on Saturday at 7pm, then a walk”. Select **Plan it** or add your own choices. Review the group size, 2–10 plans, costs per person, and up to eight times.
 2. Share the link, QR code or 12-character code privately. Anyone with it can take an open seat. There is no email form or wallet extension.
-3. Choose **Love**, **Like**, **If needed** or **Veto** on each plan. Set an optional limit. Edit on the same browser until the room closes.
-4. Check your receipt with Terminal 3. Come back via **My rooms** to see the result. Copy the decision without sharing the invitation, or start a fresh round.
+3. Choose **Love**, **Like**, **If needed** or **Veto** on each plan. Set an optional limit, add keywords to exclude and select every time you can attend. Edit on the same browser until the room closes.
+4. Check your receipt with Terminal 3. Come back via **My rooms** to see the result. Save the signed record, export a story card or open an editable calendar event. If nothing fits, review new times or a no-spend round. Everyone votes again.
 5. Hosts can delete a room from their original browser. Room access expires after 30 days.
+
+## From a request to a real outing
+
+- **A starting point in plain English.** The [planner](server/planner.ts) combines phrase matching and a [cosine similarity classifier](server/intent.ts) with date parsing in the host’s browser. A separate city field overrides the inferred city. A second activity can add a nearby stop. Set the currency first. A budget in the request is a public planning constraint. Save personal limits for the private ballot.
+- **Places with provenance.** [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) locates the city. [Photon](https://photon.komoot.io/) supplies nearby listings from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Results are cached for up to an hour per instance. Coverage varies. If listings are unavailable, generic suggestions remain editable. Prices are category estimates. Follow the map and reviews links to check menus, ratings, hours and accessibility before committing.
+- **Schedules without a public attendance grid.** Times are stored in UTC and displayed in each browser’s time zone. The first mutually available time in host order wins. If nobody shares a slot, the room returns a scheduling conflict. An empty selection means the voter cannot attend any offered time.
+- **Recurring crews.** In [My rooms](https://veto-club.vercel.app/rooms), create a group and share its link once. Only the organizer can post rounds there. Anyone with the link can see listed rounds, including future ones. Deleting a group removes the directory. Delete individual rooms separately.
+- **Phone-friendly planning.** The installable site includes a light and dark theme, reduced motion, QR invites, a 3D ballot box with an illustrated fallback and a downloadable 1080 × 1350 result card. The service worker caches static assets only. Voting, receipt checks and sync need a connection.
 
 ## Decision policy
 
 For each plan, apply the voter's spending ceiling first. An over-budget option counts as a veto even when the underlying rating is positive. Zero is a real limit. A blank price counts as zero, so hosts should enter costs when money matters.
 
-| Rating | Value | Effect |
-| --- | ---: | --- |
-| Love | 3 | First choice |
-| Like | 2 | Happy to join |
-| If needed | 1 | Workable fallback |
-| Veto | 0 | Removes the plan for everyone |
+| Rating    | Value | Effect                        |
+| --------- | ----: | ----------------------------- |
+| Love      |     3 | First choice                  |
+| Like      |     2 | Happy to join                 |
+| If needed |     1 | Workable fallback             |
+| Veto      |     0 | Removes the plan for everyone |
 
 The agent discards any option with a zero. It ranks the rest by highest **minimum rating**, then highest sum, then lowest cost. A cryptographically shuffled order generated when the room was created resolves any remaining exact ties. The first two eligible plans become the recommendation and backup. An empty eligible set yields no match.
 
@@ -56,6 +64,11 @@ sequenceDiagram
   T-->>S: Matching value
   S->>V: Read current version and encrypted room
   S->>S: Check seat, replace or add ballot, resolve at quorum
+  opt Final ballot
+    S->>T: Delegated agent calls decide with numeric inputs
+    T-->>S: Winner, backup, reason and time index
+    S->>S: Compare with reference and sign the decision
+  end
   S->>V: Conditional authenticated ciphertext write
   S-->>B: Own receipt, count and final recommendation if closed
 ```
@@ -63,9 +76,25 @@ sequenceDiagram
 ### What Terminal 3 does
 
 - [Identity](server/identity.ts) loads the official SDK's WASM session component, verifies the sandbox operator manifest, performs a handshake and signs a challenge with a server-derived device key. The browser stores a 256-bit random secret. Domain-separated HMACs bind it to distinct room seats and an application-specific signing key. There is no user-funded wallet.
-- [The receipt service](server/ledger.ts) uses the funded tenant's separate server-only credential and a private map named `veto_receipts`. For each vote it derives an opaque key and value from a keyed commitment to the room, seat and ballot, writes it, then checks the read-back. The network sees no plan text, individual rating or spending limit.
+- [The receipt service](server/ledger.ts) uses the funded tenant's separate server-only credential and a private map named `veto_receipts`. For each vote it derives an opaque key and value from a keyed commitment to the room, seat and ballot, writes it, then checks the read-back. This operation sends only an opaque commitment.
 - **Verify with Terminal 3** recomputes the caller’s receipt and checks the corresponding map entry. The check establishes a matching record. It does not prove tally correctness, ballot uniqueness across browsers or an immutable timestamp. A failed conditional save can leave an unreferenced commitment. Changing a vote creates another commitment.
-- The [decision policy](src/decision.ts) runs in the application function. Identity and receipt storage use the real Terminal 3 sandbox. The tally does not run inside an enclave. This distinction matters for the [trust model](docs/OPERATIONS.md).
+- At quorum the [Veto Club Mediator](server/mediator.ts) calls the [Rust consensus contract](contract/src/lib.rs) on the Terminal 3 sandbox. The delegated function is `decide`. Inputs are prices in hundredths, veto-adjusted score rows, time flags, slot count and shuffled order. Names, venue text, invite codes, personal spending limits, keywords and voter identifiers are omitted. The application can see the submitted scores and independently computes the result. A mismatch or failed network call prevents closure.
+
+### Check a signed decision
+
+Choose **Check signature** on a completed room. The browser checks the [Ed25519 signature](server/proof.ts), the plan digest, decision, receipt count and, for a voter, their own receipt’s inclusion. Use **Save record** to take a copy. You can verify the signature alone in the [browser](https://veto-club.vercel.app/verify) or offline against the hosted service’s pinned public key.
+
+```sh
+node scripts/verify.mjs veto-decision.json
+```
+
+The file contains plan and receipt hashes, the signed outcome, agent and contract details. It omits the room link and ballots. This is a signed application statement. It cannot independently prove the hidden inputs, execution environment or that each voter represents a different human.
+
+| Hosted sandbox deployment                          | Identifier                                                         |
+| -------------------------------------------------- | ------------------------------------------------------------------ |
+| Mediator DID                                       | `did:t3n:aadc2f4ae8b606d9b4db76d8c6cb5d174c1f66c7`                 |
+| Contract                                           | `z:0513b5efd078d488c9d7a355fa8670ece7059e81:consensus` · 1.0.0     |
+| [Registered WASM](contract/consensus.wasm) SHA-256 | `9ccd7e02a41ab8c5e5215b4a02c3502653a2b540f0a0e8ca53575492ecfdabc1` |
 
 ### Storage and reliability
 
@@ -87,35 +116,37 @@ npm run dev
 
 Open the local URL printed by Vite. For a two-person check, open a room in one browser profile and join from another. Two tabs in the same profile share a seat.
 
-Local development uses a gitignored `.club/` directory and a development-only encryption key. Set your own `CLUB_SECRET` before using real data. Without a tenant credential, local voting still authenticates device identities on Terminal 3 but omits network receipt checks. There are no simulated receipts or seeded usage counts.
+Local development uses a gitignored `.club/` directory and a development-only encryption key. Set your own `CLUB_SECRET` before using real data. Without a tenant credential, local voting authenticates device identities on Terminal 3 and uses the reference solver alone. Network receipts and signed contract decisions require provisioning. There are no simulated receipts or seeded usage counts.
 
-| Command | Purpose |
-| --- | --- |
-| `npm test` | Run the offline policy, privacy, learning and encryption suite |
-| `npm run build` | Type-check client and server, then build the Vite site |
-| `npm run format` | Format application and test sources |
-| `npm audit` | Check the resolved dependency tree |
+| Command                                                             | Purpose                                                        |
+| ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `npm test`                                                          | Run the offline policy, privacy, learning and encryption suite |
+| `npm run build`                                                     | Type-check client and server, then build the Vite site         |
+| `npm run format`                                                    | Format application and test sources                            |
+| `npm audit`                                                         | Check the resolved dependency tree                             |
+| `cargo test --release --locked --manifest-path contract/Cargo.toml` | Exercise the Rust contract locally                             |
 
 See [Operations](docs/OPERATIONS.md) for deployment, secrets, setup, validation and failure recovery.
 
 ## Source map
 
-| Directory | Responsibility |
-| --- | --- |
-| [src/home.tsx](src/home.tsx) · [public](public) | Landing page, original SVG artwork, motion and sharing preview |
-| [src/create.tsx](src/create.tsx) · [src/room.tsx](src/room.tsx) | Setup, invites, voting, results and repeat rounds |
-| [src/workspace.tsx](src/workspace.tsx) | Browser history, privacy and daily activity export |
-| [api/club.ts](api/club.ts) | Action validation, authentication, concurrency and metrics |
-| [server](server) | Cryptography, room lifecycle and Terminal 3 integrations |
-| [tests](tests) | Policy invariants, validation and confidentiality regressions |
+| Directory                                                       | Responsibility                                                 |
+| --------------------------------------------------------------- | -------------------------------------------------------------- |
+| [src/home.tsx](src/home.tsx) · [public](public)                 | Landing page, original SVG artwork, motion and sharing preview |
+| [src/create.tsx](src/create.tsx) · [src/room.tsx](src/room.tsx) | Setup, invites, voting, results and repeat rounds              |
+| [src/workspace.tsx](src/workspace.tsx)                          | Browser history, privacy and daily activity export             |
+| [api/club.ts](api/club.ts)                                      | Action validation, authentication, concurrency and metrics     |
+| [server](server)                                                | Cryptography, room lifecycle and Terminal 3 integrations       |
+| [tests](tests)                                                  | Policy invariants, validation and confidentiality regressions  |
 
 ## Measuring adoption
 
 The [activity dashboard](https://veto-club.vercel.app/activity) shows distinct active device DIDs, created rooms, first ballots and completed decisions over a rolling 30-day UTC window. Download daily CSV totals for independent analysis. A device is counted after successful room creation or its first accepted vote. Views and edits do not increase ballot counts. Daily unique counts cannot be added to infer overall unique devices.
 
+Repeat hosts are device identities that opened at least two rooms within that window. Agreed plans count closed rooms with a winner. A decision with no match is a closure only. The API projects counts only and never publishes the internal host tags.
+
 A DID is a browser identity. Shared devices, reset storage and multiple profiles affect the numbers. The application dashboard and the network billing ledger measure different things. For the complete measurement method and limits see [Operations](docs/OPERATIONS.md).
 
 ## Scope and direction
 
-The first use case is a group with a real deadline and a reason to include everyone. The next product questions are whether organizers reuse rooms, whether groups avoid dropouts, and whether recurring communities want member-bound invitations. Stronger identity, confidential tally execution and independently verifiable decision proofs are future work. Do not use this service for binding elections.
-
+The first use case is a group with a real deadline and a reason to include everyone. The next product questions are whether organizers reuse groups, whether groups avoid dropouts, and whether recurring communities want member-bound invitations. Stronger identity, client-to-enclave ballot protection and independent execution evidence are future work. Use this service for everyday planning. Avoid binding elections or sensitive personal data.

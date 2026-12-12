@@ -294,8 +294,8 @@ export function Home() {
             </h2>
             <p>
               See a group choose between three plans with a private $20 spending
-              limit. Follow the vote from the first invite to a verified
-              Terminal 3 receipt.
+              limit. Follow the vote from the first invite to a signed decision
+              checked by the Terminal 3 mediator.
             </p>
             <a className="textlink" href="/new">
               Make your own plans <ArrowRight size={18} />
