@@ -38,7 +38,7 @@ export function Header() {
         <Brand />
         <nav className={open ? "show" : ""} onClick={() => set(false)}>
           <a href="/#how">How it works</a>
-          <a href="/#rules">The rules</a>
+          <a href="/technology">Technology</a>
           <a href="/#watch">Watch</a>
           <a href="/#faq">FAQ</a>
           <a className="mob" href="/join">
@@ -344,6 +344,45 @@ export function Home() {
               Share a recurring link, start the next round and export your
               decision as a story card.
             </p>
+          </div>
+        </div>
+      </section>
+      <section className="clubAd">
+        <div className="wrap split section">
+          <div>
+            <div className="kicker">Your private representative</div>
+            <h2>
+              Tell it once.
+              <br />
+              Keep it yours.
+            </h2>
+            <p>
+              Set a budget, your favorite things and how far you’ll travel. Your
+              browser can draft a ballot for you. Review it before you vote.
+            </p>
+            <div className="actions">
+              <a className="btn" href="/agent">
+                Set my preferences <ArrowRight />
+              </a>
+              <a className="textlink" href="/technology">
+                Follow a ballot <ArrowUpRight />
+              </a>
+            </div>
+          </div>
+          <div className="pass">
+            <div className="tag">✳ Veto Club · Member pass</div>
+            <img src="/buddy.svg" alt="" />
+            <h3>My ground rules</h3>
+            <div>
+              <Wallet /> Spending limit
+            </div>
+            <div>
+              <Heart /> Favorite activities
+            </div>
+            <div>
+              <LockKeyhole /> Private deal breakers
+            </div>
+            <b>Stored on this device</b>
           </div>
         </div>
       </section>

@@ -8,6 +8,7 @@ const input = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/),
   target: z.number().int().min(2).max(30),
   retry: z.boolean().optional(),
+  refinement: z.string().trim().max(300).optional(),
 });
 const currencies: Record<string, number> = {
   USD: 1,
@@ -139,7 +140,7 @@ export function parsePlan(prompt: string) {
   };
 }
 const headers = {
-  "User-Agent": "VetoClub/2.0 (+https://veto-club.vercel.app)",
+  "User-Agent": "VetoClub/3.0 (+https://veto-club.vercel.app)",
 };
 const cache = new Map<string, { at: number; data: any }>();
 async function lookup(url: string, timeout = 4300) {
@@ -253,7 +254,17 @@ async function search(
       places.some((a) => a.name === name)
     )
       continue;
-    places.push({ name, lat: y, lon: x, source: type + "/" + p.osm_id });
+    const address = [p.housenumber, p.street, p.district || p.locality, p.city]
+      .filter(Boolean)
+      .join(", ")
+      .slice(0, 110);
+    places.push({
+      name,
+      lat: y,
+      lon: x,
+      source: type + "/" + p.osm_id,
+      address,
+    });
   }
   return places.sort(
     (a, b) =>
@@ -355,8 +366,29 @@ export async function draft(data: unknown): Promise<Draft> {
     .slice(0, 5);
   return {
     choices,
-    title: llm?.title || d.prompt.slice(0, 96),
-    target: llm?.people || local.people || d.target,
+    title:
+      llm?.title ||
+      (d.refinement
+        ? (
+            "Which " +
+            {
+              restaurant: "meal",
+              cafe: "café",
+              cinema: "movie",
+              park: "outdoor plan",
+              museum: "visit",
+              games: "game",
+              trip: "outing",
+              meeting: "meeting",
+            }[k] +
+            " works for everyone" +
+            (city ? " in " + city : "") +
+            "?"
+          ).slice(0, 96)
+        : d.prompt.slice(0, 96)),
+    target: d.refinement
+      ? parsePlan(d.refinement).people || d.target
+      : llm?.people || local.people || d.target,
     currency: d.currency,
     city,
     area: location

@@ -210,7 +210,11 @@ export function Negotiation({ r }: { r: View }) {
       ? ["Potluck with food from home", "Bring your own picnic"]
       : ["A neighborhood photo walk", "A virtual games hour"];
   const alternatives = [
-    ...ideas,
+    ...new Set([
+      ...(r.proposal ? [r.proposal] : []),
+      ...(r.alternatives || []),
+      ...ideas,
+    ]),
     "Playlist swap",
     "Meet at a local park",
     "Coffee from home",
@@ -225,7 +229,19 @@ export function Negotiation({ r }: { r: View }) {
       <div className="kicker">
         <Sparkles /> Compromise round
       </div>
-      <h3>{time ? "Same plans, new times." : "Try a no-spend round."}</h3>
+      <h3>
+        {time
+          ? "Same plans, new times."
+          : r.proposal
+            ? "A Plan B for everyone."
+            : "Try a no-spend round."}
+      </h3>
+      {r.proposal && (
+        <p>
+          Everyone was open to <b>{r.proposal}</b>. It’s first in the new draft.
+          Confirm it with a fresh vote.
+        </p>
+      )}
       {time ? (
         <p>
           {slots.map(when).join(" · ") || "Propose new dates for the group."}

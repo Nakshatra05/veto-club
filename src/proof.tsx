@@ -35,9 +35,17 @@ export async function check(cert: Certificate, key: string, r?: View) {
     if (
       p.planSHA256 !==
         (await hash(
-          JSON.stringify([r.title, r.currency, r.choices, r.times ?? []]),
+          JSON.stringify([
+            r.title,
+            r.currency,
+            r.choices,
+            r.times ?? [],
+            ...(r.deadline ? [r.deadline] : []),
+            ...(r.alternatives ? [r.alternatives] : []),
+          ]),
         )) ||
       JSON.stringify(p.decision) !== JSON.stringify(r.result) ||
+      p.proposalSHA256 !== (r.proposal ? await hash(r.proposal) : undefined) ||
       p.receipts.length !== r.count
     )
       throw Error("Room details do not match.");
@@ -76,6 +84,9 @@ export function Proof({ r }: { r?: View }) {
             <li>{r!.count} device ballots accepted</li>
             <li>Hard limits applied before the tally</li>
             <li>Terminal 3 sandbox ran the Rust contract</li>
+            {meta.proposalSHA256 && (
+              <li>Second contract call confirmed a shared alternative</li>
+            )}
             <li>Result matched the reference policy</li>
           </ol>
           <details>

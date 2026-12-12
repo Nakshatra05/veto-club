@@ -1,4 +1,8 @@
 import { useEffect, useState, useRef } from "react";
+import { Suggest } from "./representative";
+import { Deadline, RSVP } from "./followup";
+import { MapPanel } from "./explore";
+import { describe, contains } from "./advisor";
 import {
   Heart,
   ThumbsUp,
@@ -40,6 +44,10 @@ function Ballot({ r, done }: { r: View; done: (r: View) => void }) {
     r.mine?.free ?? r.times?.map(() => false) ?? [],
   );
   const [avoid, setAvoid] = useState("");
+  const [hints, explain] = useState<string[]>([]);
+  const [backups, choose] = useState(
+    r.mine?.alternatives ?? r.alternatives?.map(() => false) ?? [],
+  );
   const [busy, wait] = useState(false),
     [error, fail] = useState("");
   const [learn, toggle] = useState(
@@ -49,17 +57,7 @@ function Ballot({ r, done }: { r: View; done: (r: View) => void }) {
   const expensive = (i: number) =>
     cap !== "" && r.choices[i].price > Number(cap);
   const over = (i: number) =>
-    expensive(i) ||
-    avoid
-      .split(",")
-      .some(
-        (s) =>
-          s.trim() &&
-          [r.choices[i].label, r.choices[i].note]
-            .join(" ")
-            .toLowerCase()
-            .includes(s.trim().toLowerCase()),
-      );
+    expensive(i) || contains(describe(r.choices[i]), avoid);
   const handle = (i: number, k: number) =>
     rate(votes.map((v, j) => (j === i ? k : v)));
   return (
@@ -75,6 +73,7 @@ function Ballot({ r, done }: { r: View; done: (r: View) => void }) {
           const payload = {
             votes: votes.map((x, i) => (over(i) ? 0 : Math.max(0, x))),
             cap: null,
+            alternatives: r.alternatives ? backups : undefined,
             free,
           };
           const updated = await api("vote", r.code, payload);
@@ -112,6 +111,17 @@ function Ballot({ r, done }: { r: View; done: (r: View) => void }) {
           the group.
         </p>
       </div>
+      <Suggest
+        r={r}
+        apply={(a, p) => {
+          limit(a.limit);
+          setAvoid(p.avoid);
+          rate(a.suggestions.map((x) => x.rating));
+          explain(a.suggestions.map((x) => x.hint));
+          available(a.free);
+          fail("");
+        }}
+      />
       {r.choices.some((c) => c.price > 0) && (
         <label>
           <Wallet size={19} /> My spending limit ({r.currency})
@@ -158,6 +168,7 @@ function Ballot({ r, done }: { r: View; done: (r: View) => void }) {
               )}
             </div>
             <Venue o={c} />
+            {hints[i] && <p className="tiny">Draft · {hints[i]}</p>}
             {over(i) ? (
               <div className="notice peach">
                 <Ban size={18} /> Automatic veto ·{" "}
@@ -197,6 +208,27 @@ function Ballot({ r, done }: { r: View; done: (r: View) => void }) {
           </div>
         );
       })}
+      {r.alternatives && (
+        <details className="backups">
+          <summary>Plan B · optional</summary>
+          <p className="tiny">
+            If every plan gets vetoed, the agent can propose the first
+            alternative everyone checked. You’ll still get a fresh vote.
+          </p>
+          {r.alternatives.map((name, i) => (
+            <label className="opt" key={i}>
+              <input
+                type="checkbox"
+                checked={backups[i]}
+                onChange={() =>
+                  choose(backups.map((v, j) => (i === j ? !v : v)))
+                }
+              />
+              {name}
+            </label>
+          ))}
+        </details>
+      )}
       <label className="opt">
         <input
           type="checkbox"
@@ -348,7 +380,7 @@ export function Room({ code }: { code: string }) {
     refresh();
   }, [code]);
   useEffect(() => {
-    if (r && !r.closed) {
+    if (r && !r.closed && !r.expired) {
       let stop = false,
         timeout: ReturnType<typeof setTimeout>;
       const started = Date.now();
@@ -372,7 +404,7 @@ export function Room({ code }: { code: string }) {
         document.removeEventListener("visibilitychange", focus);
       };
     }
-  }, [r?.closed, !!r]);
+  }, [r?.closed, r?.expired, !!r]);
   if (!r)
     return (
       <div className="panel stack">
@@ -392,18 +424,23 @@ export function Room({ code }: { code: string }) {
     <div className="stack">
       <div>
         <div className="kicker">
-          {r.host ? "Your room" : "Group room"} · {r.closed ? "Closed" : "Open"}
+          {r.host ? "Your room" : "Group room"} ·{" "}
+          {r.closed ? "Closed" : r.expired ? "Expired" : "Open"}
         </div>
         <h2>{r.title}</h2>
       </div>
       <ErrorBox message={error} />
-      {r.closed ? (
+      {r.expired ? (
+        <Deadline r={r} />
+      ) : r.closed ? (
         <>
           <Outcome r={r} />
           {r.result?.winner != null ? (
             <>
               <Celebration />
               <Itinerary r={r} />
+              <MapPanel options={[r.choices[r.result.winner]]} />
+              <RSVP r={r} done={accept} refresh={refresh} />
             </>
           ) : (
             <Negotiation r={r} />
@@ -412,6 +449,8 @@ export function Room({ code }: { code: string }) {
       ) : (
         <>
           <Invite r={r} refresh={refresh} />
+          <MapPanel options={r.choices} />
+          <Deadline r={r} />
           {r.mine && !edit ? (
             <div className="panel stack">
               <h3>

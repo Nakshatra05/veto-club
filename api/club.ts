@@ -1,4 +1,5 @@
 import { configure } from "../server/mediator.js";
+import { nearby } from "../server/photos.js";
 import { summarize, cutoff, type Totals } from "../server/activity.js";
 import { certify, publicKey } from "../server/proof.js";
 import { draft } from "../server/planner.js";
@@ -14,6 +15,7 @@ import {
   fresh,
   project,
   cast,
+  respond,
   ballot,
   plan,
   type Room,
@@ -86,6 +88,9 @@ const input = z.object({
     "group",
     "removeGroup",
     "publicKey",
+    "respond",
+    "overview",
+    "photos",
   ]),
   code: z
     .string()
@@ -136,6 +141,43 @@ async function processRequest(req: IncomingMessage) {
   if (!token) throw new Problem(401, "Device token required.");
   if (action === "publicKey") return { key: publicKey() };
   if (action === "draft") return draft(data);
+  if (action === "photos") return nearby(data);
+  if (action === "overview") {
+    const codes = z
+      .array(z.string().regex(/^[A-Z2-9]{12}$/))
+      .max(10)
+      .parse(data);
+    return {
+      rooms: await Promise.all(
+        [...new Set(codes)].map(async (c) => {
+          try {
+            const r = exists((await read<Room>("room-" + c))?.data ?? null);
+            const v = project(r, digest("room:" + c + ":" + token));
+            return {
+              code: c,
+              title: v.title,
+              host: v.host,
+              count: v.count,
+              target: v.target,
+              voted: !!v.mine,
+              expired: v.expired,
+              closed: v.closed,
+              deadline: v.deadline,
+              winner:
+                v.result?.winner != null
+                  ? v.choices[v.result.winner].label
+                  : undefined,
+              time:
+                v.result?.slot != null ? v.times?.[v.result.slot] : undefined,
+              reply: v.reply,
+            };
+          } catch {
+            return { code: c, unavailable: true };
+          }
+        }),
+      ),
+    };
+  }
   if (action === "makeGroup") return group(makeCode(), token, data, true);
   if (action === "group" && code) return group(code, token);
   if (action === "removeGroup" && code) return removeGroup(code, token);
@@ -145,6 +187,11 @@ async function processRequest(req: IncomingMessage) {
     id = digest("room:" + room + ":" + token);
   if (action === "view")
     return project(exists((await read<Room>(path))?.data ?? null), id);
+  if (action === "respond")
+    return project(
+      await change<Room>(path, (current) => respond(exists(current), id, data)),
+      id,
+    );
   if (action === "verify") {
     const own = exists((await read<Room>(path))?.data ?? null).entries[id];
     if (!own?.anchored)

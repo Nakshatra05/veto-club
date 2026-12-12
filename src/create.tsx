@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MapPanel } from "./explore";
 import {
   Plus,
   X,
@@ -65,6 +66,7 @@ export function Create() {
       return JSON.parse(sessionStorage.getItem("club.again") || "null");
   });
   const [planning, setPlanning] = useState(false);
+  const [deadline, setDeadline] = useState("");
   const [title, rename] = useState(draft?.title || "");
   const [target, count] = useState(String(draft?.target || 4));
   const [times, schedule] = useState(
@@ -103,6 +105,7 @@ export function Create() {
       onSubmit={async (e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
+        if (planning || busy) return;
         const choices = rows
           .filter((r) => r.label.trim() || r.price)
           .map((r) => ({
@@ -118,6 +121,18 @@ export function Create() {
           dates.some((x) => Date.parse(x) < Date.now())
         )
           return fail("Choose distinct times in the future.");
+        if (
+          deadline &&
+          (Date.parse(deadline) <= Date.now() ||
+            Date.parse(deadline) >
+              Math.min(
+                Date.now() + 30 * 86400000,
+                ...dates.map((x) => Date.parse(x)),
+              ))
+        )
+          return fail(
+            "Choose a deadline within 30 days, before your earliest outing.",
+          );
         if (
           choices.length < 2 ||
           choices.some((x) => !x.label) ||
@@ -135,6 +150,7 @@ export function Create() {
             target: Number(f.get("target")),
             choices,
             times: dates,
+            deadline: deadline ? Date.parse(deadline) : undefined,
             group: draft?.group,
             currency,
           });
@@ -152,6 +168,7 @@ export function Create() {
         <h2>What’s the plan?</h2>
       </div>
       <Planner
+        key={currency}
         setPlanning={setPlanning}
         currency={currency}
         target={Number(target) || 4}
@@ -162,6 +179,7 @@ export function Create() {
           set(plan.choices.map((x) => ({ ...x, price: String(x.price) })));
         }}
       />
+      <MapPanel options={rows.map((x) => ({ ...x, price: Number(x.price) }))} />
       <label>
         Ask your group
         <input
@@ -266,6 +284,18 @@ export function Create() {
         )}
       </div>
       <Slots times={times} set={schedule} />
+      <label>
+        Voting deadline (optional)
+        <input
+          type="datetime-local"
+          value={deadline}
+          onChange={(e) => setDeadline(e.target.value)}
+        />
+      </label>
+      <p className="tiny">
+        Voting ends at the deadline or first proposed time, whichever comes
+        first. Incomplete rooms expire without a winner.
+      </p>
       <div className="notice">
         <LockKeyhole size={20} /> Voting closes on the last ballot. Plans and
         group size are fixed at creation.
@@ -317,7 +347,22 @@ export function Invite({ r, refresh }: { r: View; refresh: () => void }) {
           <RefreshCw size={20} />
         </button>
       </div>
-      <progress value={r.count} max={r.target} />
+      <div className="race">
+        <img
+          key={r.count}
+          src="/buddy.svg"
+          alt=""
+          style={{
+            left:
+              "calc(" +
+              (r.count / r.target) * 100 +
+              "% - " +
+              (r.count / r.target) * 44 +
+              "px)",
+          }}
+        />
+        <progress value={r.count} max={r.target} />
+      </div>
       <div className="seats" aria-hidden="true">
         {Array.from({ length: r.target }, (_, i) => (
           <span key={i} className={i < r.count ? "voted" : ""}>

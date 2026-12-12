@@ -68,6 +68,21 @@ export async function certify(r: Room) {
     reason: local.reason,
     slot: answer.slot,
   };
+  if (r.proposal && r.alternatives) {
+    const second = await evaluate({
+      prices: [0, 0, 0],
+      order: [0, 1, 2],
+      times: 0,
+      voters: ballots.map(({ ballot: b }) => ({
+        scores: b.alternatives!.map((v) => (v ? 1 : 0)),
+        budget: null,
+        free: [],
+      })),
+    });
+    const index = (second.result as { winner: number | null }).winner;
+    if (index == null || r.alternatives[index] !== r.proposal)
+      throw new Problem(503, "The compromise check disagreed. Please retry.");
+  }
   const payload = JSON.stringify({
     format: "veto-club/1",
     closed: r.closed,
@@ -77,8 +92,16 @@ export async function certify(r: Room) {
     version,
     wasmSHA256: hash,
     decision: r.result,
+    proposalSHA256: r.proposal ? sha(r.proposal) : undefined,
     planSHA256: sha(
-      JSON.stringify([r.title, r.currency, r.choices, r.times ?? []]),
+      JSON.stringify([
+        r.title,
+        r.currency,
+        r.choices,
+        r.times ?? [],
+        ...(r.deadline ? [r.deadline] : []),
+        ...(r.alternatives ? [r.alternatives] : []),
+      ]),
     ),
     receipts: ballots.map((e) => sha(e.receipt)).sort(),
   });

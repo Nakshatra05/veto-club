@@ -1,0 +1,381 @@
+.dashHero,
+.agentHello,
+.privateAgent,
+.agentTile,
+.mapPanel,
+.pass,
+.brain,
+.clubAd,
+.emptyClub,
+.explore {
+  color: var(--ink);
+}
+.dash .panel.dashHero,
+.agentHello {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(#e8af27 1px, transparent 1px) 0 0/16px 16px,
+    #ffdb55;
+  color: #141410;
+}
+.dashHero > div:first-child,
+.agentHello > div {
+  max-width: 68%;
+}
+.dashHero h2,
+.agentHello h2 {
+  margin: 0.24em 0;
+}
+.dashHero img,
+.agentHello img {
+  width: 34%;
+  right: 1%;
+  top: 8%;
+  position: absolute;
+  z-index: -1;
+  animation: bob 3s ease-in-out infinite alternate;
+}
+.agentHello,
+.agentTile,
+.privateAgent,
+.mapPanel,
+.phases button,
+.bubble,
+.brain {
+  border: 2px solid #141410;
+  border-radius: 12px;
+  padding: 16px;
+}
+.agentHello {
+  background-color: #ffdb55;
+}
+.agentTile {
+  display: grid;
+  grid-template-columns: 42px 1fr 24px;
+  align-items: center;
+  gap: 10px;
+  background: #e3d8ff;
+  box-shadow: var(--shadow);
+}
+.agentTile:hover,
+.planLink:hover {
+  transform: translateY(-2px);
+}
+.privateAgent,
+.mapPanel,
+.brain {
+  background: #e8e0ff;
+  box-shadow: 3px 3px #141410;
+}
+.mapPanel {
+  background: #d5fc60;
+}
+.brain {
+  background: #fffaee;
+}
+.privateAgent.stack,
+.brain .stack,
+.explore.stack,
+.conversation {
+  gap: 10px;
+}
+.brain .stack,
+.explore {
+  padding-top: 16px;
+}
+.brain summary {
+  padding-inline: 12px;
+}
+.brain .stack {
+  padding-inline: 10px;
+}
+.sheet .brain summary::after {
+  content: " ＋";
+}
+.sheet .brain[open] summary::after {
+  content: " −";
+}
+.bubble {
+  background: white;
+  font-size: 15px;
+  white-space: pre-line;
+  padding: 10px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 95%;
+  align-self: flex-start;
+  overflow-wrap: anywhere;
+}
+.bubble.user {
+  background: #141410;
+  color: white;
+  align-self: flex-end;
+}
+.conversation,
+.emptyClub,
+.planLink {
+  display: flex;
+  flex-direction: column;
+}
+.emptyClub {
+  background: #f7f2df;
+  border: 2px dashed #141410;
+  padding: 25px 14px;
+  align-items: center;
+  text-align: center;
+  border-radius: 12px;
+  gap: 8px;
+}
+.planLink {
+  border-top: 2px dashed #aaa499;
+  padding: 14px 0;
+  gap: 10px;
+}
+.sheet .templates button {
+  color: #141410;
+}
+.sheet .templates button[aria-pressed="true"],
+.phases button[aria-pressed="true"] {
+  color: #fffaee;
+  background: #141410;
+}
+.sheet .phases {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(4, 1fr);
+}
+.phases button {
+  font-family: "Space Mono";
+  background: #d5fc60;
+  color: #141410;
+  box-shadow: 3px 3px #141410;
+  padding: 9px;
+}
+.street {
+  height: 287px;
+  isolation: isolate;
+  border: 2px solid;
+  border-radius: 12px;
+}
+.pin {
+  display: grid;
+  place-items: center;
+  border: 2.5px solid #141410;
+  border-radius: 50%;
+  background: #fff9e8;
+  color: #141410;
+  box-shadow: 3px 3px #141410;
+  font: 900 18px "Archivo Variable";
+}
+.pin.chosen {
+  background: #ff5938;
+  scale: 1.12;
+}
+.pin.endPin {
+  background: #ffdb55;
+}
+.stop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.photos {
+  display: flex;
+  gap: 12px;
+  overflow: auto;
+  scroll-snap-type: x mandatory;
+  margin-top: 10px;
+}
+.photos a {
+  flex: 0 0 72%;
+  scroll-snap-align: start;
+  padding: 6px;
+  background: #fff9e8;
+  border: 2px solid;
+  border-radius: 10px;
+}
+.photos img {
+  width: 100%;
+  aspect-ratio: 5/3;
+  object-fit: contain;
+  background: #141410;
+  border-radius: 7px;
+}
+.photos span {
+  display: block;
+  font-size: 12px;
+  font-weight: bold;
+}
+.clubAd {
+  background: #ffdb55;
+  border-block: var(--line);
+}
+.clubAd .split {
+  align-items: center;
+}
+.clubAd p {
+  margin: 24px 0;
+}
+.clubAd .actions {
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.pass {
+  width: min(100%, 440px);
+  background: #fff9e8;
+  border: 3px solid;
+  border-radius: 20px;
+  box-shadow: 8px 8px;
+  transform: rotate(3deg);
+  padding: 30px;
+  position: relative;
+  justify-self: center;
+}
+.pass img {
+  position: absolute;
+  right: -6%;
+  top: -17%;
+  width: 36%;
+  transform: rotate(6deg);
+}
+.pass > div:not(.tag) {
+  padding: 12px 0;
+  border-bottom: 2px dashed;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+}
+.pass h3 {
+  margin: 22px 0;
+}
+.pass b {
+  display: inline-block;
+  background: #d5fc60;
+  border: 2px solid;
+  padding: 6px 12px;
+  margin-top: 20px;
+}
+.dock {
+  display: none;
+}
+.race {
+  position: relative;
+  padding-top: 34px;
+  line-height: 1;
+}
+.race img {
+  height: 42px;
+  position: absolute;
+  top: 0;
+  animation: cheer 0.64s ease-out;
+}
+@keyframes cheer {
+  0% {
+    transform: translate(-8px, -1px) rotate(-12deg);
+  }
+  50% {
+    transform: translate(0, -12px) rotate(7deg);
+  }
+}
+.backups {
+  border-block: 2px dashed #aa9c84;
+}
+.backups label {
+  margin-top: 8px;
+}
+.mapPanel .tiny {
+  color: #141410;
+}
+@media (prefers-reduced-motion: reduce) {
+  .race img,
+  .dashHero img,
+  .agentHello img {
+    animation: none;
+  }
+}
+[data-mode="dark"] .privateAgent .tiny,
+[data-mode="dark"] .agentTile .tiny,
+[data-mode="dark"] .mapPanel .tiny,
+[data-mode="dark"] .emptyClub .tiny {
+  color: #141410;
+}
+@media (max-width: 800px) {
+  .clubAd .pass {
+    margin-top: 42px;
+  }
+}
+@media (max-width: 640px) {
+  body:has(.dock) {
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+  .dock {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    position: fixed;
+    z-index: 1250;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #fffaee;
+    border-top: 2px solid #141410;
+    color: #141410;
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+  }
+  .dock a {
+    display: grid;
+    place-items: center;
+    font: bold 12px "Space Grotesk Variable";
+    padding: 4px 0;
+    gap: 3px;
+    border: 2px solid transparent;
+  }
+  .dock [aria-current] {
+    background: #c3acff;
+    border-color: #141410;
+    border-radius: 9px;
+  }
+  .dashHero img,
+  .agentHello img {
+    top: 13%;
+    right: 1%;
+  }
+  .dashHero > div:first-child {
+    max-width: 64%;
+  }
+  .agentHello h2 {
+    font-size: 30px;
+  }
+  .sheet .phases button {
+    font-size: 13px;
+    padding: 8px 4px;
+  }
+  .phases svg {
+    display: block;
+    margin: auto;
+  }
+  .pass {
+    padding: 18px;
+    transform: rotate(1deg);
+  }
+  .pass img {
+    width: 31%;
+    right: -2%;
+    top: -15%;
+  }
+  .sheet .mapPanel {
+    padding: 11px;
+  }
+  .street {
+    height: 240px;
+  }
+  .dashHero .actions {
+    flex-wrap: wrap;
+  }
+  .newSlot input {
+    min-width: 0;
+  }
+}

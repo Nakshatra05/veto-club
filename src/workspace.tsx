@@ -7,12 +7,15 @@ import type { Stats } from "./decision";
 import "./app.css";
 import { Groups, Circle } from "./groups";
 import { Proof } from "./proof";
+import { Dashboard } from "./dashboard";
+import { Agent } from "./representative";
+import { Technology } from "./technology";
 function Rooms() {
   const [items, set] = useState(recent);
   const did = localStorage.getItem("club.did");
   return (
     <div className="panel stack">
-      <h2>My rooms.</h2>
+      <h3>Device & shortcuts</h3>
       <p>
         Recent rooms on this browser. Removing a shortcut leaves the room
         intact.
@@ -206,12 +209,13 @@ function Privacy() {
       </p>
       <h4>Our server</h4>
       <p>
-        The service receives your device secret over HTTPS and processes votes
-        and availability in memory. The web app converts spending limits and
-        keyword matches into vetoes locally. Rooms are encrypted before storage
-        in private Vercel Blob. The server holds the keys. This is not
-        end-to-end encryption. Use this for everyday plans with trusted groups,
-        never sensitive elections or confidential personal information.
+        The service receives your device secret over HTTPS and processes votes,
+        optional Plan B selections and availability in memory. The web app
+        converts spending limits and keyword matches into vetoes locally. Rooms
+        are encrypted before storage in private Vercel Blob. The server holds
+        the keys. This is not end-to-end encryption. Use this for everyday plans
+        with trusted groups, never sensitive elections or confidential personal
+        information.
       </p>
       <h4>Terminal 3</h4>
       <p>
@@ -221,7 +225,9 @@ function Privacy() {
         complete, the dedicated agent sends numeric scores, public prices, slot
         availability and a tie order to the sandbox contract. It receives no
         names, room invitation, option labels, individual device IDs or budget
-        limits in that request. The application signs the resulting decision.
+        limits in that request. If all original plans fail and a fallback is
+        shared, a second contract call checks the numeric fallback selections.
+        The application signs the resulting decision.
       </p>
       <h4>Planning and sharing</h4>
       <p>
@@ -230,6 +236,16 @@ function Privacy() {
         planner never receives ballots. Opening Maps or Calendar shares the
         selected location or event with Google. Group links grant access to past
         and future rounds. Keep them private.
+      </p>
+      <p>
+        Your representative stores preferences in this browser. Optional
+        location checks run locally. Opening the map loads OpenStreetMap tiles.
+        Nearby photo searches send place coordinates to Wikimedia Commons.
+        Telegram receives the invitation when you open its share link. Local AI
+        downloads model files from Hugging Face and runs in this tab. Using a
+        suggestion in Plan it sends that text to our planning API. RSVP totals
+        are visible to everyone with the link and can reveal responses in small
+        groups.
       </p>
       <h4>Retention</h4>
       <p>
@@ -262,10 +278,18 @@ export function Workspace() {
           <Join />
         ) : page === "activity" ? (
           <Activity />
+        ) : page === "agent" ? (
+          <Agent />
+        ) : page === "technology" ? (
+          <Technology />
         ) : page === "rooms" ? (
           <div className="stack">
+            <Dashboard />
             <Groups />
-            <Rooms />
+            <details>
+              <summary>Manage this device</summary>
+              <Rooms />
+            </details>
           </div>
         ) : page === "group" && code ? (
           <Circle code={code.toUpperCase()} />

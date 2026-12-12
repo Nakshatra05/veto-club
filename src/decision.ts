@@ -1,4 +1,15 @@
-export type Place = { name: string; lat: number; lon: number; source: string };
+export type Place = {
+  name: string;
+  lat: number;
+  lon: number;
+  source: string;
+  address?: string;
+  hours?: string;
+  cuisine?: string;
+  vegetarian?: string;
+  fee?: string;
+};
+export type Reply = "yes" | "maybe" | "no" | "attended";
 export type Option = {
   label: string;
   price: number;
@@ -14,8 +25,14 @@ export type Plan = {
   currency: string;
   times?: string[];
   group?: string;
+  deadline?: number;
 };
-export type Ballot = { votes: number[]; cap: number | null; free?: boolean[] };
+export type Ballot = {
+  votes: number[];
+  cap: number | null;
+  free?: boolean[];
+  alternatives?: boolean[];
+};
 export type Certificate = { payload: string; signature: string; key: string };
 export type Result = {
   winner: number | null;
@@ -35,6 +52,11 @@ export type View = Plan & {
   receipt?: string;
   did?: string;
   proof?: Certificate;
+  expired?: boolean;
+  replies?: Record<Reply, number>;
+  reply?: Reply;
+  alternatives?: string[];
+  proposal?: string;
 };
 export type Group = {
   code: string;

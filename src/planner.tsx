@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Brainstorm } from "./brainstorm";
 import {
   CalendarDays,
   MapPin,
@@ -160,23 +161,78 @@ export function Planner({
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [done, report] = useState<Draft>();
+  const [conversation, log] = useState<{ q: string; a: string }[]>([]);
+  const [lastTimes, remember] = useState<string[]>([]);
+  const [context, retain] = useState("");
+  const [ceiling, setCeiling] = useState(Infinity);
   async function run() {
     if (prompt.trim().length < 3)
       return fail("Describe the outing first or tap a starter.");
     wait(true);
     setPlanning(true);
     fail("");
-    report(undefined);
     try {
+      const request = done ? (prompt + ", " + context).slice(0, 300) : prompt;
       const [d, chrono] = await Promise.all([
-        api<Draft>("draft", undefined, { prompt, city, currency, target }),
+        api<Draft>("draft", undefined, {
+          prompt: request,
+          refinement: done ? prompt : undefined,
+          city:
+            city ||
+            (done && !/\b(in|near|around)\s/i.test(prompt) ? done.city : "") ||
+            "",
+          currency,
+          target,
+        }),
         import("chrono-node/en"),
       ]);
       const times = chrono
         .parse(prompt, new Date(), { forwardDate: true })
         .map((x) => local(x.start.date()))
         .filter((x) => new Date(x).getTime() > Date.now());
-      apply(d, Array.from(new Set(times)).slice(0, 8));
+      const dates = times.length
+        ? Array.from(new Set(times)).slice(0, 8)
+        : done
+          ? lastTimes
+          : [];
+      retain(request);
+      const cheaper = /cheaper|less money|lower cost|save money/i.test(prompt);
+      const highest =
+        done && cheaper
+          ? Math.max(...done.choices.map((x) => x.price))
+          : /under|below|budget|up to|at most/i.test(prompt)
+            ? Infinity
+            : ceiling;
+      setCeiling(highest);
+      if (done && Number.isFinite(highest)) {
+        const less = d.choices.filter((x) => x.price < highest);
+        if (less.length >= 2) d.choices = less;
+        else
+          d.choices = [
+            { label: "Walk and catch up", price: 0 },
+            { label: "Bring a game from home", price: 0 },
+          ];
+        d.found = d.choices.filter((x) => x.place).length;
+      }
+      apply(d, dates);
+      remember(dates);
+      log(
+        [
+          ...conversation,
+          {
+            q: prompt,
+            a:
+              d.choices.length +
+              " options for " +
+              d.target +
+              (d.city ? " near " + d.city : "") +
+              " · " +
+              dates.length +
+              " proposed times",
+          },
+        ].slice(-4),
+      );
+      write("");
       report(d);
     } catch (e) {
       fail(err(e));
@@ -193,13 +249,23 @@ export function Planner({
         </div>
         <span className="tag">{currency}</span>
       </div>
+      {conversation.map((x, i) => (
+        <div key={i} className="conversation">
+          <div className="bubble user">{x.q}</div>
+          <div className="bubble assistant">{x.a}</div>
+        </div>
+      ))}
       <textarea
         aria-label="Describe the outing"
         rows={3}
         value={prompt}
         onChange={(e) => write(e.target.value)}
         maxLength={300}
-        placeholder="Dinner in Delhi for six friends on Saturday at 7, then a walk…"
+        placeholder={
+          done
+            ? "Try “make it cheaper”, “for 8 friends” or “Sunday at noon”…"
+            : "Dinner in Delhi for six friends on Saturday at 7pm, then a walk…"
+        }
       />
       <div className="templates">
         {starters.map(({ icon: Icon, name, text }) => (
@@ -223,15 +289,47 @@ export function Planner({
           className="btn small"
           onClick={run}
         >
-          {busy ? "Building options…" : done ? "Replan" : "Plan it"}{" "}
+          {busy ? "Building options…" : done ? "Refine" : "Plan it"}{" "}
           <ArrowUpRight size={19} />
         </button>
       </div>
+      {done && (
+        <div className="templates">
+          {["Make it cheaper", "For 8 friends", "Sunday at noon"].map((t) => (
+            <button
+              disabled={busy}
+              type="button"
+              key={t}
+              onClick={() => write(t)}
+            >
+              {t}
+            </button>
+          ))}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              report(undefined);
+              log([]);
+              write("");
+              area("");
+              remember([]);
+              retain("");
+              setCeiling(Infinity);
+            }}
+          >
+            Start over
+          </button>
+        </div>
+      )}
       <p className="tiny">
-        Plan it replaces the draft below. Public requests may go to Vercel AI
-        Gateway and its model provider. City searches use Open-Meteo and Photon.
-        Keep personal details out.
+        Replaces the draft below. Keep personal details out. City searches use
+        Open-Meteo and Photon.{" "}
+        <a href="/privacy" target="_blank">
+          Privacy ↗
+        </a>
       </p>
+      <Brainstorm useIdea={write} />
       {busy && (
         <div className="working" role="status">
           <Brain /> Finding options and checking local listings…
